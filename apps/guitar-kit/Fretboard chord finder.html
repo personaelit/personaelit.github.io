@@ -150,9 +150,11 @@ const PRE=[['C',0,'maj'],['G',7,'maj'],['D',2,'maj'],['A',9,'maj'],['E',4,'maj']
 const MODES=[['shape','Shape only'],['both','Shape + chord tones'],['tones','All chord tones']];
 const LABS=[['note','Note names'],['int','Intervals']];
 
-let st={root:0,q:'maj',v:0,mode:'both',lab:'note',all:true};
-try{const sv=JSON.parse(localStorage.getItem('fbChord1')||'{}');if(sv&&Q[sv.q])Object.assign(st,sv)}catch(e){}
-const save=()=>{try{localStorage.setItem('fbChord1',JSON.stringify(st))}catch(e){}};
+let st={root:0,q:'maj',v:0,mode:'shape',lab:'note',all:true};
+/* v1 saved the old 'both' default on every visit, so carry over its other settings but not its highlight mode */
+try{const v2=localStorage.getItem('fbChord2'),sv=JSON.parse(v2||localStorage.getItem('fbChord1')||'{}');
+  if(sv&&Q[sv.q]){if(!v2)delete sv.mode;Object.assign(st,sv)}}catch(e){}
+const save=()=>{try{localStorage.setItem('fbChord2',JSON.stringify(st))}catch(e){}};
 
 const voicings=(root,q)=>{
   const out=[];const add=(name,f)=>{const k=f.join(',');if(!out.some(o=>o.f.join(',')===k))out.push({name,f})};
