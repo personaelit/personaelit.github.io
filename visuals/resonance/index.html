@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Resonance · Personaelit</title>
+  <meta name="description" content="A guitar-reactive visual: strums send out ripples, chords bloom into spirals, single notes flare and orbit." />
+  <meta name="theme-color" content="#05060c" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="stage">
+    <canvas id="canvas" aria-label="Visualization that reacts to guitar sound" role="img"></canvas>
+
+    <div class="readout" aria-live="polite">
+      <span id="name" class="name"></span>
+      <span id="kind" class="kind"></span>
+    </div>
+
+    <section id="intro" class="intro" aria-labelledby="intro-title">
+      <h1 id="intro-title">Resonance</h1>
+      <p>Play guitar near your device. Every strum sends out a ripple, chords bloom into spirals, and single notes flare and orbit. Colours follow the circle of fifths, so chords that sound good together look good together.</p>
+      <div class="intro-actions">
+        <button id="introListen" class="btn primary" type="button">Listen with microphone</button>
+        <button id="introDemo" class="btn" type="button">Play the demo guitar</button>
+      </div>
+      <p id="introMsg" class="intro-msg" role="status"></p>
+    </section>
+
+    <nav class="controls" id="controls" aria-label="Visualization controls">
+      <a class="btn icon" href="/#/digital-craft" aria-label="Back to Digital Craft" title="Back">←</a>
+      <button id="listen" class="btn" type="button" aria-pressed="false">Listen</button>
+      <button id="demo" class="btn" type="button" aria-pressed="false">Demo</button>
+      <label class="slider" title="Microphone sensitivity">
+        <span>Sensitivity</span>
+        <input id="sens" type="range" min="0" max="1" step="0.01" value="0.55" aria-label="Microphone sensitivity" />
+      </label>
+      <button id="labels" class="btn" type="button" aria-pressed="true" title="Show chord and note names (L)">Names</button>
+      <button id="full" class="btn icon" type="button" aria-label="Full screen" title="Full screen (F)">⛶</button>
+    </nav>
+
+    <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+  </main>
+
+  <script type="module" src="resonance.js"></script>
+</body>
+</html>
