@@ -11,6 +11,7 @@
 <body>
   <main class="stage">
     <canvas id="canvas" aria-label="Visualization that reacts to guitar sound" role="img"></canvas>
+    <canvas id="overlay" aria-hidden="true"></canvas>
 
     <div class="readout" aria-live="polite">
       <span id="name" class="name"></span>
@@ -36,9 +37,39 @@
         <input id="sens" type="range" min="0" max="1" step="0.01" value="0.55" aria-label="Microphone sensitivity" />
       </label>
       <button id="labels" class="btn" type="button" aria-pressed="true" title="Show chord and note names (L)">Names</button>
+      <button id="settings" class="btn icon" type="button" aria-label="Visual settings" aria-expanded="false" aria-controls="panel" title="Visual settings">✦</button>
       <button id="full" class="btn icon" type="button" aria-label="Full screen" title="Full screen (F)">⛶</button>
     </nav>
 
+    <section id="panel" class="panel" aria-label="Visual settings" hidden>
+      <h2 class="panel-title">Presets</h2>
+      <div id="presets" class="presets" role="group" aria-label="Presets"></div>
+
+      <label class="field"><span>Palette</span><select id="palette"></select></label>
+      <label class="field"><span>Kaleidoscope</span>
+        <select id="symmetry">
+          <option value="1">Off</option>
+          <option value="3">3 mirrors</option>
+          <option value="4">4 mirrors</option>
+          <option value="6">6 mirrors</option>
+          <option value="8">8 mirrors</option>
+          <option value="12">12 mirrors</option>
+        </select>
+      </label>
+      <label class="field"><span>Trails</span><input id="trail" type="range" min="0" max="1" step="0.01" /></label>
+
+      <label class="check">
+        <input id="paint" type="checkbox" />
+        <span>Painting mode<small>Nothing fades: a whole song becomes one picture. (P)</small></span>
+      </label>
+      <div class="panel-actions">
+        <button id="clear" class="btn" type="button" title="Clear the canvas (C)">Clear</button>
+        <button id="save" class="btn primary" type="button" title="Save as an image (S)">Save image</button>
+      </div>
+    </section>
+
+    <div id="paintBadge" class="badge" hidden>Painting</div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <div class="meter" aria-hidden="true"><i id="meter"></i></div>
   </main>
 

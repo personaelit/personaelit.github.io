@@ -11,9 +11,16 @@
  *                            the pitch-class wheel around the edge
  *
  * Colour comes from the circle of fifths, so related chords share related hues.
+ *
+ * Layers: the scene is drawn fresh each frame into an offscreen `layer`, then
+ * stamped onto the main canvas (once, or mirrored for the kaleidoscope). The
+ * main canvas only fades, which makes the trails, or never fades, in painting
+ * mode. The note wheel and centre glow live on a separate overlay canvas so
+ * they are never mirrored, smeared into a painting, or saved in the image.
  */
 import { createAnalyzer } from './analysis.js';
 import { createDemo } from './demo.js';
+import { P, PALETTES, fadeAmount, initSettings } from './settings.js';
 
 const TAU = Math.PI * 2;
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -30,29 +37,48 @@ const SPIRAL_SHAPE = {
 };
 
 const $ = (id) => document.getElementById(id);
+const BG = '#05060c';
 const canvas = $('canvas');
-const g = canvas.getContext('2d');
+const main = canvas.getContext('2d');
+const overlayCanvas = $('overlay');
+const ov = overlayCanvas.getContext('2d');
+const layerCanvas = document.createElement('canvas');
+const layer = layerCanvas.getContext('2d');
+/** The context the draw functions paint into: the scene layer, or the overlay. */
+let g = layer;
 
 const fifths = (pc) => (pc * 7) % 12;
-/** @param {number} pc pitch class 0–11 @returns {number} hue in degrees */
-const hueOf = (pc) => (fifths(pc) * 30 + 350) % 360;
+/** @param {number} pc pitch class 0–11 @returns {number} hue in degrees, from the current palette */
+const hueOf = (pc) => PALETTES[P.palette].hue(fifths(pc));
+/** Scale a saturation percentage by the current palette (Moonlight is nearly grey). */
+const sat = (s) => (s * PALETTES[P.palette].sat).toFixed(1);
 const angleOf = (pc) => (fifths(pc) / 12) * TAU - Math.PI / 2;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const rand = (a, b) => a + Math.random() * (b - a);
 
-let W = 0, H = 0, CX = 0, CY = 0, R = 0;
+let W = 0, H = 0, CX = 0, CY = 0, R = 0, DPR = 1;
 
 function resize() {
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  // keep what's been drawn (a painting in progress survives rotating the phone)
+  let keep = null;
+  if (canvas.width && canvas.height) {
+    keep = document.createElement('canvas');
+    keep.width = canvas.width; keep.height = canvas.height;
+    keep.getContext('2d').drawImage(canvas, 0, 0);
+  }
+  DPR = Math.min(2, window.devicePixelRatio || 1);
   W = innerWidth; H = innerHeight;
-  canvas.width = Math.round(W * dpr);
-  canvas.height = Math.round(H * dpr);
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (const c of [canvas, overlayCanvas, layerCanvas]) {
+    c.width = Math.round(W * DPR);
+    c.height = Math.round(H * DPR);
+  }
   CX = W / 2;
   CY = H / 2 - Math.min(30, H * 0.04);
   R = Math.min(W, H) * 0.42;
-  g.fillStyle = '#05060c';
-  g.fillRect(0, 0, W, H);
+  main.setTransform(1, 0, 0, 1, 0, 0);
+  main.fillStyle = BG;
+  main.fillRect(0, 0, canvas.width, canvas.height);
+  if (keep) main.drawImage(keep, Math.round((canvas.width - keep.width) / 2), Math.round((canvas.height - keep.height) / 2));
 }
 
 /* ---------- scene ---------- */
@@ -77,7 +103,7 @@ function addSparks(x, y, hues, count, speed, t) {
   const n = REDUCED ? Math.ceil(count / 4) : count;
   for (let i = 0; i < n; i++) {
     const a = rand(0, TAU), v = speed * rand(0.35, 1);
-    sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, hue: hues[i % hues.length], born: t, life: rand(0.7, 1.5), size: rand(0.8, 2.2) });
+    sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, hue: hues[i % hues.length], born: t, life: rand(0.7, 1.5) * P.linger, size: rand(0.8, 2.2) });
   }
   if (sparks.length > 900) sparks.splice(0, sparks.length - 900);
 }
@@ -264,7 +290,7 @@ function drawRipple(rp, t) {
     const wob = rp.sym ? 0.06 * (1 - p) : 0;
     const steps = Math.max(48, Math.min(160, r * 0.5));
     for (let k = 0; k < n; k++) {
-      g.strokeStyle = `hsla(${rp.hues[k]} 90% 66% / ${alpha})`;
+      g.strokeStyle = `hsla(${rp.hues[k]} ${sat(90)}% 66% / ${alpha})`;
       g.beginPath();
       const from = (k / n) * TAU, to = ((k + 1) / n) * TAU;
       const seg = Math.ceil((steps * (to - from)) / TAU);
@@ -288,7 +314,7 @@ function drawSpiral(sp, t, dt) {
     target = Math.max(target, sp.str * (1 - age / 0.9));         // the strike itself
   }
   sp.alpha += (target - sp.alpha) * clamp(dt * (sp.current ? 5 : 1.3));
-  sp.rot += sp.dir * dt * (0.12 + (sp.current ? 1.1 * S.smooth : 0.05)) * (REDUCED ? 0.3 : 1);
+  sp.rot += sp.dir * dt * (0.12 + (sp.current ? 1.1 * S.smooth : 0.05)) * P.spin * (REDUCED ? 0.3 : 1);
   if (!sp.current && sp.alpha < 0.01) return false;
   if (sp.alpha < 0.004) return true;
 
@@ -301,7 +327,7 @@ function drawSpiral(sp, t, dt) {
     const base = sp.rot + (a / arms) * TAU;
     const hue = sp.hues[a];
     // the arm itself
-    g.strokeStyle = `hsla(${hue} 80% 60% / ${sp.alpha * 0.28})`;
+    g.strokeStyle = `hsla(${hue} ${sat(80)}% 60% / ${sp.alpha * 0.28})`;
     g.lineWidth = 1;
     g.beginPath();
     for (let k = 0; k <= 60; k++) {
@@ -318,7 +344,7 @@ function drawSpiral(sp, t, dt) {
       const th = base + sp.dir * s * sp.turns * TAU;
       const r = rMax * s ** 0.85;
       const size = (0.6 + 2.8 * s) * (0.5 + 0.9 * sp.alpha) * (0.7 + 0.6 * sp.str);
-      g.fillStyle = `hsla(${hue} 90% ${62 + 20 * s}% / ${sp.alpha * Math.sin(Math.PI * s)})`;
+      g.fillStyle = `hsla(${hue} ${sat(90)}% ${62 + 20 * s}% / ${sp.alpha * Math.sin(Math.PI * s)})`;
       g.beginPath();
       g.arc(CX + Math.cos(th) * r, CY + Math.sin(th) * r, size, 0, TAU);
       g.fill();
@@ -337,7 +363,12 @@ function drawSparks(t, dt) {
     const px = s.x, py = s.y;
     s.x += s.vx * dt; s.y += s.vy * dt;
     s.vx *= drag; s.vy *= drag;
-    g.strokeStyle = `hsla(${s.hue} 95% 70% / ${(1 - p) ** 1.5})`;
+    s.vy += P.drift * dt; // embers rise
+    if (P.swirl) { // galaxies curl
+      s.vx -= (s.y - CY) * P.swirl * dt;
+      s.vy += (s.x - CX) * P.swirl * dt;
+    }
+    g.strokeStyle = `hsla(${s.hue} ${sat(95)}% 70% / ${(1 - p) ** 1.5})`;
     g.lineWidth = s.size;
     g.beginPath();
     g.moveTo(px, py);
@@ -347,10 +378,12 @@ function drawSparks(t, dt) {
 }
 
 function glowDot(x, y, r, hue, alpha) {
+  alpha *= P.glow;
+  if (alpha <= 0.002) return;
   const grd = g.createRadialGradient(x, y, 0, x, y, r);
-  grd.addColorStop(0, `hsla(${hue} 95% 75% / ${alpha})`);
-  grd.addColorStop(0.35, `hsla(${hue} 90% 60% / ${alpha * 0.35})`);
-  grd.addColorStop(1, `hsla(${hue} 90% 50% / 0)`);
+  grd.addColorStop(0, `hsla(${hue} ${sat(95)}% 75% / ${alpha})`);
+  grd.addColorStop(0.35, `hsla(${hue} ${sat(90)}% 60% / ${alpha * 0.35})`);
+  grd.addColorStop(1, `hsla(${hue} ${sat(90)}% 50% / 0)`);
   g.fillStyle = grd;
   g.beginPath();
   g.arc(x, y, r, 0, TAU);
@@ -368,13 +401,13 @@ function drawNotes(t, dt) {
     const o = orbiters[i];
     const p = (t - o.born) / o.life;
     if (p >= 1) { orbiters.splice(i, 1); continue; }
-    o.ang += o.speed * dt * (1 + 1.5 * S.smooth) * (REDUCED ? 0.4 : 1);
+    o.ang += o.speed * dt * (1 + 1.5 * S.smooth) * P.spin * (REDUCED ? 0.4 : 1);
     o.rad += (R * 0.9 - o.rad) * dt * 0.05;
     const x = CX + Math.cos(o.ang) * o.rad, y = CY + Math.sin(o.ang) * o.rad;
     const fade = Math.sin(Math.PI * Math.min(1, p * 6)) * (p > 1 / 6 ? 1 - p : 1);
     const a = Math.max(0, fade) * (0.5 + 0.5 * o.str) * (0.6 + 0.4 * S.smooth);
     glowDot(x, y, 10 + 14 * o.str, o.hue, a * 0.6);
-    g.fillStyle = `hsla(${o.hue} 100% 85% / ${a})`;
+    g.fillStyle = `hsla(${o.hue} ${sat(100)}% 85% / ${a})`;
     g.beginPath();
     g.arc(x, y, 1.6 + 1.8 * o.str, 0, TAU);
     g.fill();
@@ -394,12 +427,12 @@ function drawWheel(t) {
     const hue = hueOf(pc);
     const breathe = 0.5 + 0.5 * Math.sin(t * 0.6 + pc);
     if (v > 0.02) glowDot(x, y, 8 + 46 * v, hue, 0.15 + 0.6 * v);
-    g.fillStyle = `hsla(${hue} 80% 70% / ${0.18 + 0.1 * breathe + 0.7 * v})`;
+    g.fillStyle = `hsla(${hue} ${sat(80)}% 70% / ${0.18 + 0.1 * breathe + 0.7 * v})`;
     g.beginPath();
     g.arc(x, y, 1.6 + 3 * v, 0, TAU);
     g.fill();
     if (S.labels) {
-      g.fillStyle = `hsla(${hue} 60% 80% / ${0.22 + 0.6 * v})`;
+      g.fillStyle = `hsla(${hue} ${sat(60)}% 80% / ${0.22 + 0.6 * v})`;
       g.fillText(NAMES[pc], CX + Math.cos(a) * (wr + 18), CY + Math.sin(a) * (wr + 18));
     }
   }
@@ -407,7 +440,7 @@ function drawWheel(t) {
 
 function ambient(t) {
   // Before any sound source is on, let the field breathe so the page isn't empty.
-  if (active() || t < S.nextAmbient) return;
+  if (active() || P.paint || t < S.nextAmbient) return;
   S.nextAmbient = t + (REDUCED ? 5 : 2.4);
   const pc = Math.floor(rand(0, 12));
   addRipple(CX, CY, [hueOf(pc), hueOf((pc + 4) % 12), hueOf((pc + 7) % 12)], rand(0.15, 0.35), 3, t);
@@ -422,34 +455,133 @@ function frame(now) {
   listen(t);
   ambient(t);
 
-  // fade the previous frame: this leaves trails behind everything that moves
-  g.globalCompositeOperation = 'source-over';
-  g.fillStyle = `rgba(5, 6, 12, ${1 - (1 - (REDUCED ? 0.3 : 0.17)) ** (dt * 60)})`;
-  g.fillRect(0, 0, W, H);
-  g.globalCompositeOperation = 'lighter';
-
-  S.flash *= 0.9 ** (dt * 60);
-  const glow = Math.min(1, S.smooth * 0.8 + S.flash * 0.5);
-  if (glow > 0.01) glowDot(CX, CY, R * (0.25 + 0.9 * glow), S.hue, 0.22 * glow);
-
-  drawWheel(t);
+  // 1. this frame's scene, on a clear layer
+  g = layer;
+  clearCtx(layer);
+  layer.globalCompositeOperation = 'lighter';
   for (let i = spirals.length - 1; i >= 0; i--) if (!drawSpiral(spirals[i], t, dt)) spirals.splice(i, 1);
   for (let i = ripples.length - 1; i >= 0; i--) if (!drawRipple(ripples[i], t)) ripples.splice(i, 1);
   drawNotes(t, dt);
   drawSparks(t, dt);
 
+  // 2. fade the main canvas (the trails), unless painting
+  let fade = fadeAmount();
+  if (REDUCED && !P.paint) fade = Math.max(fade, 0.25);
+  if (fade > 0) {
+    main.globalCompositeOperation = 'source-over';
+    main.globalAlpha = 1;
+    main.fillStyle = `rgba(5, 6, 12, ${1 - (1 - fade) ** (dt * 60)})`;
+    main.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  // 3. stamp the layer on, once or as a kaleidoscope
+  stamp(t);
+
+  // 4. overlay: centre glow and note wheel
+  g = ov;
+  clearCtx(ov);
+  ov.globalCompositeOperation = 'lighter';
+  S.flash *= 0.9 ** (dt * 60);
+  const glow = Math.min(1, S.smooth * 0.8 + S.flash * 0.5);
+  if (glow > 0.01) glowDot(CX, CY, R * (0.25 + 0.9 * glow), S.hue, 0.22 * glow);
+  drawWheel(t);
+  g = layer;
+
   requestAnimationFrame(frame);
+}
+
+function clearCtx(c) {
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, c.canvas.width, c.canvas.height);
+  c.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+
+/**
+ * Copy the scene layer onto the main canvas. With a kaleidoscope of n mirrors
+ * it is drawn n times around the centre, each with its mirror image, and the
+ * whole pattern turns slowly.
+ * @param {number} t seconds
+ */
+function stamp(t) {
+  const n = P.symmetry > 1 ? P.symmetry : 1;
+  const copies = n > 1 ? n * 2 : 1;
+  main.save();
+  main.setTransform(1, 0, 0, 1, 0, 0);
+  // Painting lays colour over colour (so it never washes out to white); otherwise light adds up.
+  main.globalCompositeOperation = P.paint ? 'source-over' : 'lighter';
+  main.globalAlpha = (P.paint ? 0.5 : 1) * (copies > 1 ? Math.min(1, 1.6 / Math.sqrt(copies)) : 1);
+  if (copies === 1) {
+    main.drawImage(layerCanvas, 0, 0);
+  } else {
+    const cx = CX * DPR, cy = CY * DPR;
+    const turn = REDUCED ? 0 : t * 0.04 * P.spin;
+    for (let i = 0; i < n; i++) {
+      for (const mirror of [1, -1]) {
+        main.setTransform(1, 0, 0, 1, cx, cy);
+        main.rotate(turn + (i / n) * TAU);
+        main.scale(1, mirror);
+        main.translate(-cx, -cy);
+        main.drawImage(layerCanvas, 0, 0);
+      }
+    }
+  }
+  main.restore();
 }
 
 /* ---------- controls ---------- */
 
+let settingsUI = null;
 let idleTimer = 0;
 function poke() {
   $('controls').classList.remove('idle');
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
-    if (active() && !$('controls').matches(':focus-within, :hover')) $('controls').classList.add('idle');
+    if (active() && !settingsUI.isOpen() && !$('controls').matches(':focus-within, :hover')) $('controls').classList.add('idle');
+    else poke();
   }, 3500);
+}
+
+let toastTimer = 0;
+function toast(text) {
+  const el = $('toast');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+function clearCanvas() {
+  main.save();
+  main.setTransform(1, 0, 0, 1, 0, 0);
+  main.globalCompositeOperation = 'source-over';
+  main.globalAlpha = 1;
+  main.fillStyle = BG;
+  main.fillRect(0, 0, canvas.width, canvas.height);
+  main.restore();
+  toast('Canvas cleared');
+}
+
+/** Save the main canvas as a PNG: the share sheet on phones, a download elsewhere. */
+function saveImage() {
+  const d = new Date();
+  const two = (v) => String(v).padStart(2, '0');
+  const name = `resonance-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.png`;
+  canvas.toBlob(async (blob) => {
+    if (!blob) { toast('Could not save the image'); return; }
+    const file = typeof File === 'function' ? new File([blob], name, { type: 'image/png' }) : null;
+    if (file && matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'Resonance' }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast('Image saved');
+  }, 'image/png');
 }
 
 function setLabels(on) {
@@ -485,6 +617,11 @@ function init() {
   $('demo').addEventListener('click', () => (demo && demo.running() ? stopDemo() : startDemo()));
   $('labels').addEventListener('click', () => setLabels(!S.labels));
   $('full').addEventListener('click', toggleFullscreen);
+  settingsUI = initSettings({
+    onClear: clearCanvas,
+    onSave: saveImage,
+    onPaint: (on) => toast(on ? 'Painting: nothing fades until you clear' : 'Painting off'),
+  });
   $('sens').addEventListener('input', (e) => {
     if (analyzer) analyzer.setSensitivity(+e.target.value);
     try { localStorage.setItem(SENS_KEY, e.target.value); } catch (err) { /* private mode */ }
@@ -495,9 +632,13 @@ function init() {
   addEventListener('pointerdown', poke);
   addEventListener('keydown', (e) => {
     poke();
-    if (e.target.closest('input') || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === 'l' || e.key === 'L') setLabels(!S.labels);
-    if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+    if (e.target.closest('input, select') || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 'l') setLabels(!S.labels);
+    if (k === 'f') toggleFullscreen();
+    if (k === 's') saveImage();
+    if (k === 'c') clearCanvas();
+    if (k === 'p') settingsUI.togglePaint();
   });
 
   requestAnimationFrame(frame);
