@@ -1,16 +1,74 @@
-<section class="container">
-  My framework for a meaningful life.
+<section class="container home" aria-labelledby="home-title">
+  <div class="home-intro">
+    <div class="home-framework">
+      <h1 id="home-title">My framework for a <em>meaningful life.</em></h1>
+      <ol class="home-principles" role="list">
+        <li><span class="home-principle-number" aria-hidden="true">01</span><span>Take care of your <strong>self.</strong></span></li>
+        <li><span class="home-principle-number" aria-hidden="true">02</span><span>Take care of your <strong>family.</strong></span></li>
+        <li><span class="home-principle-number" aria-hidden="true">03</span><span>Take care of your <strong>community.</strong></span></li>
+        <li><span class="home-principle-number" aria-hidden="true">04</span><span>Take care of your <strong>world.</strong></span></li>
+      </ol>
+      <a class="home-portfolio-link" href="#/digital-craft" data-link>
+        <span>Stuff I make in my free time.</span>
+        <span aria-hidden="true">↗</span>
+      </a>
+    </div>
 
-  <ol>
-    <li>Take care of your self.</li>
-    <li>Take care of your family.</li>
-    <li>Take care of your community.</li>
-    <li>Take care of your world.</li>
-  </ol>
-  <p>
-    <a href="#/digital-craft">Stuff I make in my free time.</a>
-  </p>
-  <p>
-    <a href="apps/grateful/">The thing I am most excited about at the moment.</a>
-  </p>
+    <a class="home-feature home-feature-guitar" href="/apps/guitar-kit/" aria-labelledby="guitar-title guitar-note">
+      <div class="home-feature-heading">
+        <div>
+          <p id="guitar-note">The thing I am most excited about at the moment.</p>
+          <h2 id="guitar-title">Guitar Kit<span aria-hidden="true">.</span></h2>
+        </div>
+        <span class="home-launch" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 19 19 5M5 5h14v14"/></svg>
+        </span>
+      </div>
+      <div class="home-feature-art" aria-hidden="true">
+        <svg class="home-guitar-neck" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice">
+          <rect x="40" y="40" width="600" height="280" rx="6" fill="#1d100b"/>
+          <rect x="52" y="40" width="10" height="280" fill="#efe6d6"/>
+          <g fill="#e9e1cf" opacity=".85"><circle cx="288" cy="180" r="9"/><circle cx="449" cy="180" r="9"/></g>
+          <g stroke="#b9bec4" stroke-width="3"><line x1="156" y1="40" x2="156" y2="320"/><line x1="246" y1="40" x2="246" y2="320"/><line x1="331" y1="40" x2="331" y2="320"/><line x1="411" y1="40" x2="411" y2="320"/><line x1="487" y1="40" x2="487" y2="320"/><line x1="558" y1="40" x2="558" y2="320"/></g>
+          <g stroke="#e3ddd3" opacity=".9"><line x1="40" y1="64" x2="620" y2="64" stroke-width="1.2"/><line x1="40" y1="112" x2="620" y2="112" stroke-width="1.5"/><line x1="40" y1="160" x2="620" y2="160" stroke-width="1.8"/><line x1="40" y1="208" x2="620" y2="208" stroke-width="2.3"/><line x1="40" y1="256" x2="620" y2="256" stroke-width="2.8"/><line x1="40" y1="304" x2="620" y2="304" stroke-width="3.3"/></g>
+          <g font-family="Barlow Condensed, sans-serif" font-weight="700" font-size="20" text-anchor="middle">
+            <circle cx="288" cy="304" r="20" fill="#ff5a1f"/><text x="288" y="311" fill="#2a1006">G</text>
+            <circle cx="201" cy="256" r="20" fill="#2be0c0"/><text x="201" y="263" fill="#0d2a25">B</text>
+            <circle cx="288" cy="64" r="20" fill="#ff5a1f"/><text x="288" y="71" fill="#2a1006">G</text>
+          </g>
+        </svg>
+        <ul class="home-guitar-tools" role="list">
+          <li style="--tool:#2be0c0"><strong>Tuner</strong><span>Needle gauge and tunings</span></li>
+          <li style="--tool:#ffc23d"><strong>Chord finder</strong><span>Every shape on the neck</span></li>
+          <li style="--tool:#2fc4b2"><strong>Chord catcher</strong><span>Hears what you strum</span></li>
+          <li style="--tool:#ff5a1f"><strong>Scale fingering</strong><span>Positions and patterns</span></li>
+          <li style="--tool:#7a9dff"><strong>Progressions</strong><span>How chords move</span></li>
+          <li style="--tool:#f2b632"><strong>Metronome</strong><span>Train your timing</span></li>
+        </ul>
+      </div>
+    </a>
+  </div>
+
+  <div class="home-projects" aria-labelledby="home-projects-title">
+    <h2 id="home-projects-title">
+      <a class="home-directory" href="#/digital-craft" data-link>
+        <span>Stuff I make in my free time.</span>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+      </a>
+    </h2>
+    <div class="home-project-grid">
+      <a class="home-project" href="/games/state-field/variant-c/">
+        <div class="home-project-image"><img src="/assets/images/home/fluxweave-crystal-pulse-crop.png" alt="" width="936" height="640" loading="lazy" decoding="async"></div>
+        <div class="home-project-info"><h3>Fluxweave</h3><span aria-hidden="true">↗</span></div>
+      </a>
+      <a class="home-project" href="/visuals/interlace/">
+        <div class="home-project-image"><img src="/assets/images/home/interlace.png" alt="" width="900" height="600" loading="lazy" decoding="async"></div>
+        <div class="home-project-info"><h3>Interlace</h3><span aria-hidden="true">↗</span></div>
+      </a>
+      <a class="home-project" href="/visuals/mandala/">
+        <div class="home-project-image"><img src="/assets/images/home/mandala.png" alt="" width="900" height="600" loading="lazy" decoding="async"></div>
+        <div class="home-project-info"><h3>Mandala</h3><span aria-hidden="true">↗</span></div>
+      </a>
+    </div>
+  </div>
 </section>

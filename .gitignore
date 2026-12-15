@@ -3,6 +3,8 @@ obsidian
 Drafts
 .old
 
+_trash/
+
 # Logs
 logs
 *.log
