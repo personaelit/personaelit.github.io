@@ -132,6 +132,12 @@
       display:none;
     }
     .controls-hidden .hud{display:none}
+    .audio-pill{display:inline-flex; align-items:center; gap:8px; min-width:120px}
+    .audio-pill[hidden]{display:none}
+    .meter{width:48px; height:6px; border-radius:3px; background:rgba(231,238,247,.12); overflow:hidden}
+    .meter span{display:block; height:100%; width:0; background:rgba(231,238,247,.9); transition:width .06s linear}
+    .checks{display:flex; gap:14px; flex-wrap:wrap; margin-top:8px}
+    .checks label{flex-direction:row; align-items:center; gap:6px; min-width:0; color:var(--text)}
     .controls-hidden .controls-toggle{display:inline-flex}
 
     @media (max-width: 720px){
@@ -179,6 +185,11 @@
           <button id="clear">Clear</button>
           <button class="ghost" id="mirrorToggle" type="button">Mirror mode</button>
           <button class="ghost" id="arToggle" type="button">AR filter</button>
+          <button class="ghost" id="listenToggle" type="button" aria-pressed="false">Listen (mic)</button>
+          <span class="pill audio-pill" id="audioPill" hidden aria-live="off">
+            <span class="meter" aria-hidden="true"><span id="audioMeter"></span></span>
+            <span id="audioNote">—</span>
+          </span>
           <span class="pill">Paint: click/drag</span>
         </div>
 
@@ -373,6 +384,29 @@
             </label>
             <small>Pushes away from neighbor mean (adds crisp boundaries).</small>
           </div>
+
+          <!-- Sound reactive (microphone) -->
+          <div class="rule">
+            <div class="rule-head">
+              <div class="name">
+                <span>Sound reactive</span>
+              </div>
+              <span class="pill">mic</span>
+            </div>
+            <label>
+              <span>Sensitivity</span>
+              <input id="audioSens" type="range" min="0.25" max="4" step="0.05" value="1">
+            </label>
+            <label>
+              <span>Bloom reach (cells)</span>
+              <input id="audioReach" type="range" min="4" max="40" step="1" value="14">
+            </label>
+            <div class="checks">
+              <label><input id="audioRipples" type="checkbox" checked> Ripples on attacks</label>
+              <label><input id="audioPitch" type="checkbox" checked> Pitch picks color</label>
+            </div>
+            <small>Press <b>Listen</b> and sing or play. Loudness grows a bloom, pitch sets its color (same note = same color in any octave) and moves it left↔right, and each pluck or syllable sends out a ripple.</small>
+          </div>
         </div>
 
         <div class="legend" id="legend" title="States 0..31"></div>
@@ -386,7 +420,8 @@
         </div>
         <div style="color:var(--muted); font-size:12px; line-height:1.4">
           For silky motion: <b>Random walk</b> + <b>Diffusion</b> (low jump).<br/>
-          For “breathing crystal”: <b>Oscillator</b> + <b>Crystallize</b> + a touch of <b>Edge enhance</b>.
+          For “breathing crystal”: <b>Oscillator</b> + <b>Crystallize</b> + a touch of <b>Edge enhance</b>.<br/>
+          Press <b>Listen</b> and sing or play guitar into the mic to paint with sound.
         </div>
       </div>
     </div>
@@ -436,6 +471,14 @@
       const varSparkEl = document.getElementById("varSpark");
       const controlsToggleBtn = document.getElementById("controlsToggle");
       const controlsHideBtn = document.getElementById("controlsHide");
+      const listenBtn = document.getElementById("listenToggle");
+      const audioPillEl = document.getElementById("audioPill");
+      const audioMeterEl = document.getElementById("audioMeter");
+      const audioNoteEl = document.getElementById("audioNote");
+      const audioSensEl = document.getElementById("audioSens");
+      const audioReachEl = document.getElementById("audioReach");
+      const audioRipplesEl = document.getElementById("audioRipples");
+      const audioPitchEl = document.getElementById("audioPitch");
 
       // Rule toggles + params
       const rJumpOn = document.getElementById("rJumpOn");
@@ -810,6 +853,10 @@
           gravRadius: gravRadiusEl ? +gravRadiusEl.value : 22,
           gravStrength: gravStrengthEl ? +gravStrengthEl.value : 0.28,
           gravFalloff: gravFalloffEl ? gravFalloffEl.value : "gaussian",
+          audioSens: +audioSensEl.value,
+          audioReach: +audioReachEl.value,
+          audioRipples: audioRipplesEl.checked,
+          audioPitch: audioPitchEl.checked,
           wells: wells.map((w) => ({
             x: w.x,
             y: w.y,
@@ -860,6 +907,10 @@
         if (gravRadiusEl && typeof settings.gravRadius === "number") gravRadiusEl.value = settings.gravRadius;
         if (gravStrengthEl && typeof settings.gravStrength === "number") gravStrengthEl.value = settings.gravStrength;
         if (gravFalloffEl && typeof settings.gravFalloff === "string") gravFalloffEl.value = settings.gravFalloff;
+        if (typeof settings.audioSens === "number") audioSensEl.value = settings.audioSens;
+        if (typeof settings.audioReach === "number") audioReachEl.value = settings.audioReach;
+        if (typeof settings.audioRipples === "boolean") audioRipplesEl.checked = settings.audioRipples;
+        if (typeof settings.audioPitch === "boolean") audioPitchEl.checked = settings.audioPitch;
         if (Array.isArray(settings.wells)) pendingWells = settings.wells;
         if (settings.grid && settings.grid.data) pendingGrid = settings.grid;
         cellSize = +cellSizeEl.value;
@@ -1394,7 +1445,306 @@
           }
           ctx.restore();
         }
+
+        if (audio) drawAudioOverlay();
       }
+
+      // ---- Sound reactive (microphone) ----
+      const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+      const AUDIO_MIN_HZ = 70;     // below a guitar's low E (82 Hz)
+      const AUDIO_MAX_HZ = 1200;   // above most sung notes and the 12th fret of high E
+      const AUDIO_INTERVAL_MS = 30;
+      const MAX_RIPPLES = 10;
+      let audio = null;            // { ctx, stream, src, analyser, buf }
+      let audioStarting = false;
+      let audioLevel = 0;          // smoothed loudness, 0..1
+      let audioSlowDb = -90;       // slow loudness envelope, for attack detection
+      let audioState = 0;          // ring state of the last confident pitch
+      let audioLastAnalysis = 0;
+      let audioLastOnset = 0;
+      let bloomX = 0;
+      let bloomY = 0;
+      let bloomTX = 0.5;           // target x of the bloom, as a fraction of the width
+      const ripples = [];
+      let dsBuf = null;
+      let nsdf = null;
+
+      function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+
+      /**
+       * Estimate the fundamental frequency of a time-domain frame using a
+       * normalized square difference function (McLeod-style peak picking).
+       * @param {Float32Array} buf mono samples
+       * @param {number} sampleRate samples per second
+       * @returns {number} frequency in Hz, or 0 when no clear pitch
+       */
+      function detectPitch(buf, sampleRate) {
+        // Halve the rate: plenty for 70-1200 Hz and a quarter of the work.
+        const n = buf.length >> 1;
+        if (!dsBuf || dsBuf.length !== n) {
+          dsBuf = new Float32Array(n);
+          nsdf = new Float32Array(n >> 1);
+        }
+        for (let i = 0; i < n; i++) dsBuf[i] = (buf[2 * i] + buf[2 * i + 1]) * 0.5;
+        const sr = sampleRate / 2;
+        const minLag = Math.max(2, Math.floor(sr / AUDIO_MAX_HZ));
+        const maxLag = Math.min(nsdf.length - 2, Math.ceil(sr / AUDIO_MIN_HZ));
+
+        let m = 0;
+        for (let i = 0; i < n; i++) m += dsBuf[i] * dsBuf[i];
+        m *= 2;
+        nsdf[0] = 1;
+        for (let lag = 1; lag <= maxLag + 1; lag++) {
+          m -= dsBuf[n - lag] * dsBuf[n - lag] + dsBuf[lag - 1] * dsBuf[lag - 1];
+          let acf = 0;
+          for (let i = 0, end = n - lag; i < end; i++) acf += dsBuf[i] * dsBuf[i + lag];
+          nsdf[lag] = m > 1e-12 ? (2 * acf) / m : 0;
+        }
+
+        // Skip the lobe around lag 0, then take the top of each positive lobe.
+        let lag = 1;
+        while (lag <= maxLag && nsdf[lag] > 0) lag++;
+        const peaks = [];
+        let highest = 0;
+        while (lag <= maxLag) {
+          while (lag <= maxLag && nsdf[lag] <= 0) lag++;
+          let pk = -1;
+          let pv = 0;
+          while (lag <= maxLag && nsdf[lag] > 0) {
+            if (nsdf[lag] > pv) { pv = nsdf[lag]; pk = lag; }
+            lag++;
+          }
+          if (pk >= minLag) {
+            peaks.push(pk);
+            if (pv > highest) highest = pv;
+          }
+        }
+        if (highest < 0.65) return 0;
+        // The first peak close to the best one is the fundamental (avoids octave errors).
+        let pick = -1;
+        for (let i = 0; i < peaks.length; i++) {
+          if (nsdf[peaks[i]] >= highest * 0.88) { pick = peaks[i]; break; }
+        }
+        if (pick < 1) return 0;
+        const y0 = nsdf[pick - 1], y1 = nsdf[pick], y2 = nsdf[pick + 1];
+        const denom = y0 - 2 * y1 + y2;
+        const shift = denom ? (0.5 * (y0 - y2)) / denom : 0;
+        return sr / (pick + shift);
+      }
+
+      function soundState() {
+        return audioPitchEl.checked ? audioState : wrapState(+brushEl.value);
+      }
+
+      function spawnRipple(level, now) {
+        if (ripples.length >= MAX_RIPPLES) ripples.shift();
+        const reach = +audioReachEl.value;
+        ripples.push({
+          x: bloomX,
+          y: bloomY,
+          r: 0,
+          born: now,
+          speed: 14 + 30 * level,          // cells per second
+          maxR: reach * 2 + 10,
+          strength: 0.3 + 0.4 * level,
+          state: soundState()
+        });
+      }
+
+      /**
+       * Read the mic, update loudness / pitch, and detect attacks.
+       * @param {number} now performance.now() timestamp
+       */
+      function analyzeAudio(now) {
+        const { analyser, buf } = audio;
+        analyser.getFloatTimeDomainData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+        const rms = Math.sqrt(sum / buf.length);
+        const db = 20 * Math.log10(rms * +audioSensEl.value + 1e-9);
+        const level = clamp01((db + 58) / 46);
+        audioLevel += (level - audioLevel) * (level > audioLevel ? 0.6 : 0.12);
+
+        if (level > 0.08) {
+          const hz = detectPitch(buf, audio.ctx.sampleRate);
+          if (hz) {
+            const semi = Math.round(69 + 12 * Math.log2(hz / 440));
+            const pc = ((semi % 12) + 12) % 12;
+            audioState = wrapState(Math.round((pc / 12) * STATES));
+            bloomTX = 0.12 + 0.76 * clamp01(Math.log(hz / AUDIO_MIN_HZ) / Math.log(AUDIO_MAX_HZ / AUDIO_MIN_HZ));
+            audioNoteEl.textContent = `${NOTE_NAMES[pc]}${Math.floor(semi / 12) - 1} · ${Math.round(hz)} Hz`;
+            // The attack transient rarely has a clean pitch: let young ripples take the note.
+            if (audioPitchEl.checked) {
+              for (let i = 0; i < ripples.length; i++) {
+                if (now - ripples[i].born < 180) ripples[i].state = audioState;
+              }
+            }
+          }
+        } else if (audioLevel < 0.03) {
+          audioNoteEl.textContent = "listening…";
+        }
+
+        // Attack: loudness jumps well above its slow envelope.
+        if (audioRipplesEl.checked && db - audioSlowDb > 7 && level > 0.18 && now - audioLastOnset > 140) {
+          audioLastOnset = now;
+          spawnRipple(level, now);
+        }
+        audioSlowDb += (db - audioSlowDb) * 0.08;
+
+        audioMeterEl.style.width = `${Math.round(audioLevel * 100)}%`;
+        audioMeterEl.style.background = palette[soundState()];
+      }
+
+      /**
+       * Pull cells near (cx, cy) toward a state.
+       * @param {number} cx bloom center x in cells
+       * @param {number} cy bloom center y in cells
+       * @param {number} radius in cells
+       * @param {number} ring 0 for a filled disc, else the band half-width of a ring at radius
+       * @param {number} target state to pull toward
+       * @param {number} strength 0..1 per application
+       */
+      function stampSound(cx, cy, radius, ring, target, strength) {
+        const outer = ring ? radius + ring : radius;
+        const x0 = Math.max(0, Math.floor(cx - outer));
+        const x1 = Math.min(cols - 1, Math.ceil(cx + outer));
+        const y0 = Math.max(0, Math.floor(cy - outer));
+        const y1 = Math.min(rows - 1, Math.ceil(cy + outer));
+        const sigma = Math.max(0.5, radius * 0.5);
+        for (let y = y0; y <= y1; y++) {
+          for (let x = x0; x <= x1; x++) {
+            const d = Math.hypot(x - cx, y - cy);
+            let f;
+            if (ring) {
+              const off = Math.abs(d - radius);
+              if (off >= ring) continue;
+              f = 1 - off / ring;
+            } else {
+              if (d > radius) continue;
+              f = Math.exp(-(d * d) / (2 * sigma * sigma));
+            }
+            const i = idx(x, y);
+            const v = a[i];
+            a[i] = wrapState(Math.round(v + ringShortestDelta(v, target) * strength * f));
+          }
+        }
+      }
+
+      /**
+       * Apply the bloom and ripples to the grid. Runs every frame, so sound
+       * paints even while the simulation is paused.
+       * @param {number} now performance.now() timestamp
+       * @param {number} dt seconds since last frame
+       */
+      function applyAudio(now, dt) {
+        if (!cols || !rows) return;
+        const k = Math.min(3, dt * 60);
+        bloomX += (bloomTX * (cols - 1) - bloomX) * Math.min(1, 0.08 * k);
+        bloomY += ((0.5 + 0.22 * Math.sin(now / 2300)) * (rows - 1) - bloomY) * Math.min(1, 0.05 * k);
+
+        if (audioLevel > 0.04) {
+          const radius = Math.max(1.5, +audioReachEl.value * audioLevel);
+          stampSound(bloomX, bloomY, radius, 0, soundState(), Math.min(0.9, 0.2 * audioLevel * k));
+        }
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          const rp = ripples[i];
+          rp.r = ((now - rp.born) / 1000) * rp.speed;
+          if (rp.r > rp.maxR) { ripples.splice(i, 1); continue; }
+          const fade = 1 - rp.r / rp.maxR;
+          stampSound(rp.x, rp.y, rp.r, 1.6, rp.state, Math.min(0.9, rp.strength * fade * k));
+        }
+      }
+
+      function drawAudioOverlay() {
+        ctx.save();
+        ctx.lineWidth = 2;
+        for (let i = 0; i < ripples.length; i++) {
+          const rp = ripples[i];
+          ctx.globalAlpha = 0.55 * (1 - rp.r / rp.maxR);
+          ctx.strokeStyle = palette[rp.state];
+          ctx.beginPath();
+          ctx.arc((rp.x + 0.5) * cellSize, (rp.y + 0.5) * cellSize, Math.max(1, rp.r * cellSize), 0, TWO_PI);
+          ctx.stroke();
+        }
+        if (audioLevel > 0.04) {
+          ctx.globalAlpha = 0.25 + 0.4 * audioLevel;
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = "rgba(231,238,247,.8)";
+          ctx.beginPath();
+          ctx.arc((bloomX + 0.5) * cellSize, (bloomY + 0.5) * cellSize,
+            Math.max(4, +audioReachEl.value * audioLevel * cellSize), 0, TWO_PI);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      async function startListening() {
+        if (audio || audioStarting) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          listenBtn.textContent = "Mic unsupported";
+          listenBtn.disabled = true;
+          return;
+        }
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) {
+          listenBtn.textContent = "Mic unsupported";
+          listenBtn.disabled = true;
+          return;
+        }
+        audioStarting = true;
+        // iOS Safari: create and resume the context inside the tap, before any
+        // await, or it stays suspended and hears silence.
+        const actx = new AC();
+        const resumed = actx.resume();
+        let stream;
+        try {
+          // Raw signal: voice-call processing squashes guitar sustain and pitch.
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+            video: false
+          });
+        } catch (err) {
+          actx.close().catch(() => {});
+          audioStarting = false;
+          listenBtn.textContent = "Mic blocked";
+          return;
+        }
+        try { await resumed; } catch (err) { /* resumed below */ }
+        const src = actx.createMediaStreamSource(stream);
+        const analyser = actx.createAnalyser();
+        analyser.fftSize = 2048;
+        src.connect(analyser);
+        if (actx.state !== "running") actx.resume().catch(() => {});
+        audio = { ctx: actx, stream, src, analyser, buf: new Float32Array(analyser.fftSize) };
+        audioStarting = false;
+        audioLevel = 0;
+        audioSlowDb = -90;
+        bloomX = bloomTX * (cols - 1);
+        bloomY = (rows - 1) / 2;
+        listenBtn.textContent = "Listening";
+        listenBtn.setAttribute("aria-pressed", "true");
+        audioNoteEl.textContent = "listening…";
+        audioPillEl.hidden = false;
+      }
+
+      function stopListening() {
+        if (!audio) return;
+        audio.stream.getTracks().forEach((t) => t.stop());
+        audio.src.disconnect();
+        audio.ctx.close().catch(() => {});
+        audio = null;
+        ripples.length = 0;
+        audioLevel = 0;
+        listenBtn.textContent = "Listen (mic)";
+        listenBtn.setAttribute("aria-pressed", "false");
+        audioPillEl.hidden = true;
+        draw();
+      }
+
+      listenBtn.addEventListener("click", () => {
+        if (audio) stopListening();
+        else startListening();
+      });
 
       // Loop
       let last = performance.now();
@@ -1402,6 +1752,14 @@
       function loop(now) {
         const dt = Math.min(0.05, (now - last) / 1000);
         last = now;
+
+        if (audio) {
+          if (now - audioLastAnalysis >= AUDIO_INTERVAL_MS) {
+            audioLastAnalysis = now;
+            analyzeAudio(now);
+          }
+          applyAudio(now, dt);
+        }
 
         if (running) {
           const tps = +speedEl.value;
@@ -1413,6 +1771,8 @@
             acc -= stepDt;
             n++;
           }
+          draw();
+        } else if (audio) {
           draw();
         }
 
