@@ -30,6 +30,31 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--home);outline-o
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<style>html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}</style>
+<script>
+/* Mobile: keep the screen awake while this page is open (Screen Wake Lock API: iOS 16.4+, Chrome, Edge).
+   Browsers drop the lock when the tab is hidden, so it is requested again on return and on any tap. */
+(()=>{if(!('wakeLock' in navigator))return;let lock=null,busy=false;
+ const get=async()=>{if(lock||busy||document.visibilityState!=='visible')return;busy=true;
+  try{lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}catch(e){}busy=false};
+ document.addEventListener('visibilitychange',get);addEventListener('pointerdown',get,{passive:true});addEventListener('keydown',get);get()})();
+</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Guitar Kit">
+<meta name="theme-color" content="#2a1812">
+<style>
+.kit-home{position:fixed;z-index:1000;left:max(12px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:#2a1812;color:#f6ece0;border:1px solid #ffffff40;font:600 15px system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 16px #0006}
+.kit-home:focus-visible{outline:3px solid #2be0c0;outline-offset:2px}
+body.kit-app{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+</style>
+<script>
+/* Full screen from the Home Screen has no back button, so add a way back to the kit */
+if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)addEventListener('DOMContentLoaded',()=>{
+ document.body.classList.add('kit-app');const a=document.createElement('a');a.className='kit-home';a.href='./';a.textContent='‹ Guitar Kit';document.body.appendChild(a)});
+</script>
 </head>
 <body>
 
