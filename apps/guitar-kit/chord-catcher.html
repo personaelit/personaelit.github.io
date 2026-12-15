@@ -236,9 +236,13 @@ function startFresh(){if(sample){sample=false;segs=[]}undo=[];tracker.reset()}
 
 /* live */
 async function listen(){if(live){stopLive();return}
+ /* iOS Safari: the AudioContext must be created and resumed inside the tap, before any await, or it stays suspended and hears silence */
+ const ctx=new (window.AudioContext||window.webkitAudioContext)();const resumed=ctx.resume();
  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
- catch(e){status('<b>The microphone is blocked here.</b> Load a recording or try the demo, or open the downloaded copy of this page in Chrome to listen live.');return}
- stopPlayer();const ctx=new AudioContext(),src=ctx.createMediaStreamSource(stream),an=ctx.createAnalyser();an.fftSize=16384;src.connect(an);
+ catch(e){ctx.close();status('<b>The microphone is blocked here.</b> Load a recording or try the demo, or open the downloaded copy of this page in Chrome to listen live.');return}
+ try{await resumed}catch(e){}
+ stopPlayer();const src=ctx.createMediaStreamSource(stream),an=ctx.createAnalyser();an.fftSize=16384;src.connect(an);
+ if(ctx.state!=='running')ctx.resume().catch(()=>{});
  const buf=new Float32Array(an.fftSize),fft=makeFFT(an.fftSize),t0=performance.now();
  startFresh();segs=tracker.segs;mode='live';
  live={ctx,stream,timer:setInterval(()=>{an.getFloatTimeDomainData(buf);const fr=analyzeFrame(buf,ctx.sampleRate,fft,S.a4);const n=tracker.segs.length;
