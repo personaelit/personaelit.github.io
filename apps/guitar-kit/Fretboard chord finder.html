@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fretboard chord finder</title>
+<meta name="claude:search" content="An interactive guitar fretboard in standard tuning that lights up common chords. Pick a root and chord type, or tap a preset like C, G, Am or E7, to see open and barre shapes plus every chord tone up to the 15th fret. Looks like a dark rosewood neck with pearl inlays and color-coded dots for root, third, fifth and seventh. Also works as a chord chart, chord dictionary and fretboard note map, with a strum button to hear the chord.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE everyday learning tool, practical and warm
+   IDEA a rosewood guitar neck under stage light, like a chord dictionary page come alive
+   PICTURE the fretboard itself, frets 0 to 15, with role-coloured dots for the chosen chord
+   COLOUR rosewood brown band, bone white nut, root red, third gold, fifth blue, seventh violet; plain white / near black ground
+   TYPE Archivo for chord names, Inter for text
+   LAYOUT modest title, then the full-width neck band with chord readout; controls below in wrapping rows; phone scrolls the neck sideways */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121010);--ink:light-dark(#1b1512,#efe9e4);--muted:light-dark(#6b5f58,#a99d95);--line:light-dark(#e6dfda,#2c2623);--soft:light-dark(#f6f2ef,#1c1816);--wood:#2b1912}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #5cb8ff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding-bottom:18px}
+.top h1{font-size:clamp(32px,4.4vw,46px);font-weight:800}
+.top p{margin:8px 0 0;color:var(--muted);max-width:62ch}
+</style>
+<header class="band top"><div class="wrap">
+  <h1>Fretboard chord finder</h1>
+  <p>Pick a chord to light up its shape and every note that belongs to it. Standard tuning (E A D G B E), open strings to the 15th fret. Tap any dot to hear that note.</p>
+</div></header>
+
+<style>
+.neck{background:var(--wood);color:#f3e9df;padding-top:22px;padding-bottom:20px}
+.read{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 28px;margin-bottom:14px}
+.cname{font-family:Archivo,sans-serif;font-weight:800;font-size:clamp(48px,7vw,76px);line-height:.95;letter-spacing:-.03em}
+.cqual{color:#cbb9a8;font-size:15px;margin-top:4px}
+.tones{display:flex;flex-wrap:wrap;gap:8px}
+.tone{display:inline-flex;align-items:baseline;gap:6px;background:var(--c);color:#1a1210;border-radius:999px;padding:5px 12px;font-weight:600;white-space:nowrap}
+.tone em{font-style:normal;font-weight:500;font-size:13px;opacity:.75}
+.tabbox{display:flex;align-items:center;gap:12px;margin-left:auto}
+.tab{font:600 20px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;color:#fff;white-space:nowrap}
+.tabl{font-size:13px;color:#cbb9a8;display:block;margin-bottom:4px}
+.strum{background:#f3e9df;color:var(--wood);border:0;border-radius:999px;min-height:44px;padding:0 20px;font-weight:600;white-space:nowrap}
+.strum:hover{background:#fff}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.inner{min-width:780px}
+.fig{position:relative;height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;font:600 13px Inter,sans-serif}
+.fig .n{cursor:pointer}
+.hint{font-size:13px;color:#cbb9a8;margin:8px 0 0}
+@media(min-width:840px){.hint.ph{display:none}}
+</style>
+<section class="band neck" aria-label="Fretboard"><div class="wrap">
+  <div class="read">
+    <div><div class="cname" id="cname">C</div><div class="cqual" id="cqual">major</div></div>
+    <div class="tones" id="tones"></div>
+    <div class="tabbox">
+      <div><span class="tabl">Shape, low E to high e</span><span class="tab" id="ctab">x32010</span></div>
+      <button class="strum" id="strum" type="button">Strum</button>
+    </div>
+  </div>
+  <div class="scroll"><div class="inner"><div class="fig"><svg id="fb" role="img" aria-label="Guitar fretboard with the selected chord highlighted"></svg></div></div></div>
+  <p class="hint ph">Swipe the neck sideways to see higher frets.</p>
+</div></section>
+
+<style>
+.ctrl .wrap{display:grid;gap:20px}
+.row h2{font-size:15px;font-family:Inter,sans-serif;font-weight:600;letter-spacing:0;margin:0 0 8px;color:var(--muted)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns button{min-height:44px;min-width:44px;padding:0 14px;border:1px solid var(--line);background:var(--soft);border-radius:10px;font-weight:500;transition:background .15s}
+.btns button:hover{border-color:var(--muted)}
+.btns button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btns button small{display:block;font:500 13px ui-monospace,Menlo,monospace;opacity:.7;margin-top:-2px}
+.vbtns button{text-align:left;padding:6px 14px}
+.preset button{font-family:Archivo,sans-serif;font-weight:700;font-size:17px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--ink)}
+.foot{color:var(--muted);font-size:15px;border-top:1px solid var(--line);padding-top:16px;margin:0}
+</style>
+<section class="band ctrl"><div class="wrap">
+  <div class="row"><h2>Common chords</h2><div class="btns preset" id="presets"></div></div>
+  <div class="two">
+    <div class="row"><h2>Root</h2><div class="btns" id="roots"></div></div>
+    <div class="row"><h2>Chord type</h2><div class="btns" id="quals"></div></div>
+  </div>
+  <div class="row"><h2>Shape</h2><div class="btns vbtns" id="voices"></div></div>
+  <div class="two">
+    <div class="row"><h2>Highlight</h2><div class="btns" id="modes"></div></div>
+    <div class="row"><h2>Dot labels</h2><div class="btns" id="labs"></div>
+      <label class="chk"><input type="checkbox" id="allnotes" checked> Show every note name faintly</label></div>
+  </div>
+  <p class="foot">Barre shapes are movable: slide the E shape or A shape so its root lands on the note you want. The 12th fret repeats the open strings an octave higher.</p>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const X=null;
+const NAMES=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+const OPEN=[4,9,2,7,11,4], MIDI=[40,45,50,55,59,64], SNAME=['E','A','D','G','B','e'];
+const Q={maj:{l:'Major',n:'major',s:'',iv:[0,4,7]},min:{l:'Minor',n:'minor',s:'m',iv:[0,3,7]},dom7:{l:'7',n:'dominant 7th',s:'7',iv:[0,4,7,10]},maj7:{l:'maj7',n:'major 7th',s:'maj7',iv:[0,4,7,11]},m7:{l:'m7',n:'minor 7th',s:'m7',iv:[0,3,7,10]},sus2:{l:'sus2',n:'suspended 2nd',s:'sus2',iv:[0,2,7]},sus4:{l:'sus4',n:'suspended 4th',s:'sus4',iv:[0,5,7]},p5:{l:'5 (power)',n:'power chord, root and 5th',s:'5',iv:[0,7]}};
+const IVN={0:'R',2:'2',3:'b3',4:'3',5:'4',7:'5',10:'b7',11:'7'};
+const COL={0:'#ff5a4e',2:'#ffc23d',3:'#ffc23d',4:'#ffc23d',5:'#ffc23d',7:'#5cb8ff',10:'#c59bff',11:'#c59bff'};
+const OPENV={'0|maj':[X,3,2,0,1,0],'9|maj':[X,0,2,2,2,0],'7|maj':[3,2,0,0,0,3],'4|maj':[0,2,2,1,0,0],'2|maj':[X,X,0,2,3,2],
+'9|min':[X,0,2,2,1,0],'4|min':[0,2,2,0,0,0],'2|min':[X,X,0,2,3,1],
+'0|dom7':[X,3,2,3,1,0],'9|dom7':[X,0,2,0,2,0],'7|dom7':[3,2,0,0,0,1],'4|dom7':[0,2,0,1,0,0],'2|dom7':[X,X,0,2,1,2],'11|dom7':[X,2,1,2,0,2],
+'0|maj7':[X,3,2,0,0,0],'9|maj7':[X,0,2,1,2,0],'7|maj7':[3,2,0,0,0,2],'4|maj7':[0,2,1,1,0,0],'2|maj7':[X,X,0,2,2,2],'5|maj7':[X,X,3,2,1,0],
+'9|m7':[X,0,2,0,1,0],'4|m7':[0,2,0,0,0,0],'2|m7':[X,X,0,2,1,1],
+'9|sus2':[X,0,2,2,0,0],'2|sus2':[X,X,0,2,3,0],'4|sus4':[0,2,2,2,0,0],'9|sus4':[X,0,2,2,3,0],'2|sus4':[X,X,0,2,3,3],
+'4|p5':[0,2,2,X,X,X],'9|p5':[X,0,2,2,X,X],'2|p5':[X,X,0,2,3,X]};
+const ESH={maj:[0,2,2,1,0,0],min:[0,2,2,0,0,0],dom7:[0,2,0,1,0,0],maj7:[0,X,1,1,0,X],m7:[0,2,0,0,0,0],sus2:[0,2,4,4,X,X],sus4:[0,2,2,2,0,0],p5:[0,2,2,X,X,X]};
+const ASH={maj:[X,0,2,2,2,0],min:[X,0,2,2,1,0],dom7:[X,0,2,0,2,0],maj7:[X,0,2,1,2,0],m7:[X,0,2,0,1,0],sus2:[X,0,2,2,0,0],sus4:[X,0,2,2,3,0],p5:[X,0,2,2,X,X]};
+const PRE=[['C',0,'maj'],['G',7,'maj'],['D',2,'maj'],['A',9,'maj'],['E',4,'maj'],['F',5,'maj'],['Am',9,'min'],['Em',4,'min'],['Dm',2,'min'],['Bm',11,'min'],['E7',4,'dom7'],['A7',9,'dom7'],['D7',2,'dom7'],['G7',7,'dom7'],['B7',11,'dom7'],['Cmaj7',0,'maj7'],['Am7',9,'m7'],['Em7',4,'m7']];
+const MODES=[['shape','Shape only'],['both','Shape + chord tones'],['tones','All chord tones']];
+const LABS=[['note','Note names'],['int','Intervals']];
+
+let st={root:0,q:'maj',v:0,mode:'both',lab:'note',all:true};
+try{const sv=JSON.parse(localStorage.getItem('fbChord1')||'{}');if(sv&&Q[sv.q])Object.assign(st,sv)}catch(e){}
+const save=()=>{try{localStorage.setItem('fbChord1',JSON.stringify(st))}catch(e){}};
+
+const voicings=(root,q)=>{
+  const out=[];const add=(name,f)=>{const k=f.join(',');if(!out.some(o=>o.f.join(',')===k))out.push({name,f})};
+  if(OPENV[root+'|'+q])add('Open chord',OPENV[root+'|'+q]);
+  const re=(root+8)%12, ra=(root+3)%12;
+  const bar=[[re,'E shape',ESH[q]],[ra,'A shape',ASH[q]]].sort((a,b)=>a[0]-b[0]);
+  bar.forEach(([r,n,sh])=>add(r===0?n+', open':n+', fret '+r,sh.map(o=>o===X?X:o+r)));
+  return out;
+};
+const tabOf=f=>{const big=f.some(x=>x!==X&&x>9);return f.map(x=>x===X?'x':x).join(big?' ':'')};
+
+const s=$('fb');
+const draw=()=>{
+  const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const N=15,nutX=66,endX=W-12,top=26,gap=(H-top-44)/5,L=endX-nutX;
+  const fx=i=>nutX+L*(1-2**(-i/12))/(1-2**(-N/12));
+  const cx=f=>f===0?nutX-24:fx(f)-0.48*(fx(f)-fx(f-1));
+  const ry=k=>top+k*gap;
+  const r=Math.min(14,gap*0.42,(fx(N)-fx(N-1))*0.45);
+  const iv=Q[st.q].iv, vs=voicings(st.root,st.q), v=vs[Math.min(st.v,vs.length-1)].f;
+  const showShape=st.mode!=='tones';
+  let h=`<rect x="${nutX}" y="${top-gap*.5}" width="${L}" height="${gap*6}" rx="3" fill="#3d2419"/>`;
+  [3,5,7,9,15].forEach(f=>{h+=`<circle cx="${(fx(f-1)+fx(f))/2}" cy="${top+gap*2.5}" r="6" fill="#e9e1cf" opacity=".8"/>`});
+  [1.5,3.5].forEach(m=>{h+=`<circle cx="${(fx(11)+fx(12))/2}" cy="${top+gap*m}" r="6" fill="#e9e1cf" opacity=".8"/>`});
+  for(let i=1;i<=N;i++)h+=`<line x1="${fx(i)}" y1="${top-gap*.5}" x2="${fx(i)}" y2="${top+gap*5.5}" stroke="#bdb6a8" stroke-width="2.2"/>`;
+  h+=`<rect x="${nutX-5}" y="${top-gap*.5}" width="7" height="${gap*6}" fill="#efe6d2"/>`;
+  for(let k=0;k<6;k++){const si=5-k,y=ry(k);
+    h+=`<line x1="${nutX-42}" y1="${y}" x2="${endX}" y2="${y}" stroke="${si<4?'#c9b38a':'#e4e0d8'}" stroke-width="${[2.8,2.3,1.9,1.5,1.1,.9][si]}"/>`;
+    h+=`<text x="16" y="${y}" fill="#cbb9a8" text-anchor="middle" dominant-baseline="central">${SNAME[si]}</text>`;}
+  for(let k=0;k<6;k++){const si=5-k,y=ry(k);
+    for(let f=0;f<=N;f++){
+      const x=cx(f),m=(OPEN[si]+f)%12,d=(m-st.root+12)%12,tone=iv.includes(d);
+      if(showShape&&f===0&&v[si]===X){h+=`<text x="${x}" y="${y}" fill="#ff8a80" font-size="18" text-anchor="middle" dominant-baseline="central">×</text>`;continue}
+      let kind=null;
+      if(showShape&&v[si]===f)kind='solid';else if(tone&&st.mode==='tones')kind='solid';else if(tone&&st.mode==='both')kind='ring';
+      const lbl=st.lab==='int'&&tone?IVN[d]:NAMES[m];
+      const g=`<g class="n" data-m="${MIDI[si]+f}">`;
+      if(kind==='solid')h+=`${g}<circle cx="${x}" cy="${y}" r="${r}" fill="${COL[d]||'#ddd'}" stroke="#1a1210" stroke-width="1"/><text x="${x}" y="${y}" fill="#1a1210" text-anchor="middle" dominant-baseline="central">${lbl}</text></g>`;
+      else if(kind==='ring')h+=`${g}<circle cx="${x}" cy="${y}" r="${r-1}" fill="#3d2419" stroke="${COL[d]}" stroke-width="2"/><text x="${x}" y="${y}" fill="${COL[d]}" text-anchor="middle" dominant-baseline="central">${lbl}</text></g>`;
+      else if(st.all)h+=`${g}<circle cx="${x}" cy="${y}" r="${r}" fill="transparent"/><text x="${x}" y="${y}" fill="#fff" opacity=".32" font-weight="500" text-anchor="middle" dominant-baseline="central">${NAMES[m]}</text></g>`;
+    }}
+  for(let f=0;f<=N;f++){const mk=[3,5,7,9,12,15].includes(f);
+    h+=`<text x="${cx(f)}" y="${H-14}" fill="${mk?'#fff':'#a8968a'}" font-weight="${mk?600:500}" text-anchor="middle">${f}</text>`;}
+  s.innerHTML=h;
+};
+const ro=new ResizeObserver(draw);ro.observe(s);
+
+const btn=(attr,val,on,txt)=>`<button type="button" data-${attr}="${val}" aria-pressed="${on}">${txt}</button>`;
+const ui=()=>{
+  const q=Q[st.q],vs=voicings(st.root,st.q);if(st.v>=vs.length)st.v=0;
+  const v=vs[st.v].f;
+  $('cname').textContent=NAMES[st.root]+q.s;
+  $('cqual').textContent=NAMES[st.root]+' '+q.n;
+  $('tones').innerHTML=q.iv.map(d=>`<span class="tone" style="--c:${COL[d]}">${NAMES[(st.root+d)%12]}<em>${IVN[d]}</em></span>`).join('');
+  $('ctab').textContent=tabOf(v);
+  $('presets').innerHTML=PRE.map((p,i)=>btn('p',i,p[1]===st.root&&p[2]===st.q,p[0])).join('');
+  $('roots').innerHTML=NAMES.map((n,i)=>btn('root',i,i===st.root,n)).join('');
+  $('quals').innerHTML=Object.entries(Q).map(([k,o])=>btn('q',k,k===st.q,o.l)).join('');
+  $('voices').innerHTML=vs.map((o,i)=>btn('v',i,i===st.v,`${o.name}<small>${tabOf(o.f)}</small>`)).join('');
+  $('modes').innerHTML=MODES.map(([k,l])=>btn('mode',k,k===st.mode,l)).join('');
+  $('labs').innerHTML=LABS.map(([k,l])=>btn('lab',k,k===st.lab,l)).join('');
+  $('allnotes').checked=st.all;
+  draw();save();
+};
+
+let ac=null;
+const pluck=(midi,delay)=>{try{
+  if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();
+  if(ac.state==='suspended')ac.resume();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain(),lp=ac.createBiquadFilter();
+  o.type='sawtooth';o.frequency.value=440*2**((midi-69)/12);
+  lp.type='lowpass';lp.frequency.setValueAtTime(3200,t);lp.frequency.exponentialRampToValueAtTime(380,t+1.2);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.11,t+0.008);g.gain.exponentialRampToValueAtTime(0.0001,t+2.2);
+  o.connect(lp);lp.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+2.3);
+}catch(e){}};
+
+$('strum').addEventListener('click',()=>{
+  const vs=voicings(st.root,st.q),v=vs[st.v].f;let i=0;
+  v.forEach((f,si)=>{if(f!==X){pluck(MIDI[si]+f,i*0.045);i++}});
+});
+s.addEventListener('click',e=>{const g=e.target.closest('[data-m]');if(g)pluck(+g.dataset.m,0)});
+$('allnotes').addEventListener('change',e=>{st.all=e.target.checked;ui()});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.p!==undefined){const p=PRE[+d.p];st.root=p[1];st.q=p[2];st.v=0}
+  else if(d.root!==undefined){st.root=+d.root;st.v=0}
+  else if(d.q!==undefined){st.q=d.q;st.v=0}
+  else if(d.v!==undefined)st.v=+d.v;
+  else if(d.mode!==undefined)st.mode=d.mode;
+  else if(d.lab!==undefined)st.lab=d.lab;
+  else return;
+  ui();
+});
+ui();
+}
+</script>
+</body>
+</html>

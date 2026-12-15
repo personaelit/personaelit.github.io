@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chord progression explorer</title>
+<meta name="claude:search" content="An interactive guitar chord progression explorer. Pick a key and a common progression such as I-V-vi-IV, the 12-bar blues or ii-V-I, and see each chord's Roman numeral, name, notes and function, with the chord tones lit up on a guitar fretboard. Also lets you switch chord qualities (minor, sus4, maj7 and more) to learn chord naming, and plays the progression back with a simple strum.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning tool, clear and a little warm
+   IDEA a songbook chord chart laid over a rosewood guitar neck
+   PICTURE the fretboard, chord tones lit, root in the chord's function colour
+   COLOUR white or near-black ground, rosewood panel, cobalt home, marigold away, vermilion tension
+   TYPE Barlow Condensed for chord names and numerals, Barlow for text
+   LAYOUT progression list left, timeline + fretboard + key chords right; phone stacks picture first */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121010);--ink:light-dark(#1a1410,#f1ebe4);--mut:light-dark(#6b5f57,#a99d93);--sur:light-dark(#f5f0eb,#1d1917);--line:light-dark(#e4dcd4,#302825);--home:light-dark(#2b59c3,#7a9dff);--away:light-dark(#b97c00,#f0b429);--tens:light-dark(#d9361f,#ff6b55);--wood:#2a1810}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,.cn{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;letter-spacing:-.01em;margin:0}
+h2{font-size:24px;margin-bottom:10px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--home);outline-offset:2px}
+.mut{color:var(--mut)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding-bottom:12px}
+.top h1{font-size:clamp(34px,4.6vw,50px)}
+.top p{margin:6px 0 16px;max-width:62ch}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.grp{display:flex;align-items:center;gap:8px}
+.grp>span{font-size:14px;color:var(--mut)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;padding:3px;background:var(--sur)}
+.seg button{border:0;background:none;border-radius:7px;padding:0 12px;min-height:38px;font-weight:600;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.keys{display:flex;gap:6px;overflow-x:auto;padding:2px}
+.keys button{flex:none;min-width:44px;min-height:40px;border:1px solid var(--line);background:var(--bg);border-radius:9px;font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:19px}
+.keys button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}
+.chk input{width:20px;height:20px;accent-color:var(--home)}
+</style>
+<header class="band top"><div class="wrap">
+  <h1>Chord progression explorer</h1>
+  <p class="mut">Pick a key and a progression, then tap any chord to see its notes on the neck. Change the chord type to learn how chord names work.</p>
+  <div class="ctl">
+    <div class="grp"><span>Key</span><div class="keys" id="keys"></div></div>
+    <div class="seg" data-k="mode"><button data-v="maj">Major</button><button data-v="min">Minor</button></div>
+    <div class="seg" data-k="sev"><button data-v="0">Triads</button><button data-v="1">7th chords</button></div>
+    <div class="seg" data-k="lab"><button data-v="n">Note names</button><button data-v="i">Intervals</button></div>
+    <div class="seg" data-k="num"><button data-v="r">Roman</button><button data-v="n">Nashville</button></div>
+    <label class="chk"><input type="checkbox" id="scale"> Show key scale</label>
+  </div>
+</div></header>
+
+<style>
+.main{padding-top:12px}
+.grid{display:grid;grid-template-columns:290px minmax(0,1fr);grid-template-areas:"list stage";gap:28px;align-items:start}
+.list{grid-area:list}.stage{grid-area:stage;display:grid;gap:22px}
+.plist{display:grid;gap:8px}
+.plist button{text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 14px;min-height:44px;display:grid;gap:1px}
+.plist button b{font-weight:600}
+.plist .rn{font-family:"Barlow Condensed",sans-serif;font-weight:600;font-size:17px}
+.plist small{font-size:13px;color:var(--mut)}
+.plist button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--sur)}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "list"}.plist{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}}
+</style>
+<main class="band main"><div class="wrap grid">
+
+<style>
+.list h2+h2,.list .plist+h2{margin-top:26px}
+.mine{margin-top:16px;border:1px solid var(--line);background:var(--sur);border-radius:14px;padding:14px}
+.mine h3{font-family:"Barlow Condensed",sans-serif;font-size:20px;margin:0 0 8px}
+.fl{display:grid;gap:4px;font-size:14px;color:var(--mut);margin-bottom:10px}
+.fl input,.fl textarea{font:16px/1.4 Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 11px;width:100%}
+.fl textarea{font-family:"Barlow Condensed",sans-serif;font-size:19px;resize:vertical}
+.hint{font-size:13px;color:var(--mut);margin:0 0 8px}
+.err{font-size:14px;color:var(--tens);margin:0 0 8px;font-weight:600}
+.err:empty{display:none}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row button{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:22px;padding:0 16px;font-weight:600;font-size:15px}
+.row button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<aside class="list">
+  <h2>Progressions</h2>
+  <div class="plist" id="plist"></div>
+  <h2>Your progressions</h2>
+  <div class="plist" id="mylist"></div>
+  <section class="mine" aria-label="Build your own progression">
+    <h3>Build your own</h3>
+    <div id="edon">
+      <label class="fl">Name<input id="cname" type="text" autocomplete="off"></label>
+      <label class="fl">Chords<textarea id="cchords" rows="3" spellcheck="false" autocomplete="off"></textarea></label>
+      <p class="err" id="cerr"></p>
+      <p class="hint">Separate chords with spaces or commas. Add *2 to hold a chord for two bars (Am*2). Understands names like C, Am, F#m, Bb7, Fmaj7 or FM7, G6, Am6, E9, Bdim, Bm7b5, Dsus4, Cadd9, Caug and E5. A capital M means major, a small m means minor. Changes save as you type.</p>
+      <div class="row"><button id="cfit" class="pri">Fit key</button><button id="cnew">New</button><button id="cdel">Delete</button></div>
+    </div>
+    <div id="edoff" hidden>
+      <p class="hint" style="font-size:15px">Pick one of your progressions above to edit it, or copy the selected one in this key and change it.</p>
+      <div class="row"><button id="ccopy" class="pri">Edit a copy of this one</button><button id="cnew2">New</button></div>
+    </div>
+  </section>
+</aside>
+
+<div class="stage">
+
+<style>
+.tlh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.tlh h2{margin:0}
+.play{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pbtn{min-height:44px;min-width:96px;border:0;border-radius:22px;background:var(--tens);color:#fff;font-weight:600;padding:0 18px}
+.tempo{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut);white-space:nowrap}
+.tempo input{width:120px;accent-color:var(--tens)}
+.tl{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px}
+.tl button{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 10px 8px;text-align:left;min-height:86px;display:grid;align-content:start;gap:2px;transition:background .15s}
+.tl .num{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:28px;line-height:1}
+.tl .sy{font-weight:600}
+.tl small{font-size:13px;color:var(--mut);display:flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.tl button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tl button[aria-current=true] small{color:inherit;opacity:.8}
+</style>
+<section>
+  <div class="tlh">
+    <h2 id="ptitle">Progression</h2>
+    <div class="play">
+      <button class="pbtn" id="play">Play</button>
+      <div class="seg" data-k="rhy" aria-label="Strum rhythm"><button data-v="8">Whole</button><button data-v="4">Half</button><button data-v="2">Quarter</button><button data-v="1">Eighth</button></div>
+      <label class="tempo">Tempo <input type="range" id="bpm" min="60" max="160" value="96"> <span id="bpmv">96 bpm</span></label>
+    </div>
+  </div>
+  <div class="tl" id="tl"></div>
+</section>
+
+<style>
+.panel{background:var(--wood);color:#f4ece2;border-radius:16px;padding:18px clamp(12px,2vw,22px) 16px}
+.ph{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.ph .cn{font-size:clamp(48px,7vw,68px)}
+.meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:17px;margin-top:4px}
+.meta .num{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:26px}
+.hear{min-height:44px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;border-radius:22px;padding:0 18px;font-weight:600}
+.fig{position:relative;min-height:290px;margin:12px 0 8px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.tones{display:flex;flex-wrap:wrap;gap:8px}
+.tones span{background:rgba(255,255,255,.1);border-radius:10px;padding:5px 12px;display:inline-flex;align-items:baseline;gap:8px}
+.tones b{font-family:"Barlow Condensed",sans-serif;font-size:22px}
+.tones i{font-style:normal;font-size:14px;opacity:.75}
+.cap{font-size:13px;opacity:.7;margin:10px 0 0}
+.pt{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pseg{background:transparent;border-color:rgba(255,255,255,.3);border-radius:22px}
+.pseg button{color:#f4ece2;border-radius:18px}
+.pseg button[aria-pressed=true]{background:#f4ece2;color:#2a1810}
+.figw{overflow-x:auto;margin:12px 0 8px}
+.figw .fig{margin:0;min-width:660px}
+.vnav{display:flex;align-items:center;gap:10px;margin-top:14px}
+.vnav button{flex:none;width:44px;height:44px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;border-radius:22px;font-size:22px;line-height:1}
+.vnav div{display:grid}.vnav b{font-size:17px}.vnav small{font-size:13px;opacity:.75}
+@media(max-width:600px){.fig{min-height:240px}}
+</style>
+<section class="panel" aria-live="polite">
+  <div class="ph">
+    <div>
+      <div class="cn" id="sym">G</div>
+      <div class="meta"><span class="num" id="rn">I</span><span id="fn"></span><span id="qn" style="opacity:.75"></span></div>
+    </div>
+    <div class="pt"><div class="seg pseg" data-k="view"><button data-v="shape">Chord shape</button><button data-v="all">All notes</button></div><button class="hear" id="hear">Hear it</button></div>
+  </div>
+  <div class="vnav" id="vnav"><button id="vprev" aria-label="Previous shape">‹</button><div><b id="vname">Shape 1 of 1</b><small id="vdesc"></small></div><button id="vnext" aria-label="Next shape">›</button></div>
+  <div class="figw"><div class="fig"><svg id="board" role="img" aria-label="Guitar fretboard showing the chord"></svg></div></div>
+  <p class="cap" id="bcap" style="margin:0 0 10px"></p>
+  <div class="tones" id="tones"></div>
+</section>
+
+<style>
+.kr{display:grid;grid-template-columns:repeat(7,minmax(84px,1fr));gap:8px}
+.kr button{position:relative;border:1px solid var(--line);background:var(--sur);border-radius:12px;padding:10px 8px;text-align:left;display:grid;gap:1px;min-height:110px;align-content:start;opacity:.62}
+.kr button.on{opacity:1;background:var(--bg);border:2px solid var(--fc)}
+.kr button[aria-current=true]{box-shadow:0 0 0 3px var(--fc)}
+.kr .num{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:26px;line-height:1}
+.kr .sy{font-weight:600}
+.kr small{font-size:13px;color:var(--mut)}
+.badges{position:absolute;top:6px;right:6px;display:flex;gap:3px}
+.badges i{font-style:normal;font-size:12px;font-weight:600;min-width:20px;height:20px;border-radius:10px;background:var(--fc);color:#fff;display:grid;place-items:center;padding:0 4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.krw{overflow-x:auto;padding:4px 3px}
+</style>
+<section>
+  <h2 id="ktitle">Chords in G major</h2>
+  <div class="krw"><div class="kr" id="kr"></div></div>
+  <div class="legend">
+    <span>Uppercase = major, lowercase = minor, ° = diminished</span>
+    <span><i class="dot" style="background:var(--home)"></i>Home: stable, feels resolved</span>
+    <span><i class="dot" style="background:var(--away)"></i>Away: moves off home</span>
+    <span><i class="dot" style="background:var(--tens)"></i>Tension: pulls back home</span>
+  </div>
+</section>
+
+<style>
+.types{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.types button{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:9px 12px;text-align:left;display:grid;gap:0;min-height:44px}
+.types .sy{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:22px;line-height:1.1}
+.types small{font-size:13px;color:var(--mut)}
+.types button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.types button[aria-pressed=true] small{color:inherit;opacity:.8}
+</style>
+<section>
+  <h2 id="ttitle">Chord types on G</h2>
+  <p class="mut" style="margin:-4px 0 10px;font-size:15px">Same root, different recipe. Each name tells you which intervals to stack on the root.</p>
+  <div class="types" id="types"></div>
+</section>
+
+</div>
+</div></main>
+
+<script>
+{
+const LET="CDEFGAB",NAT=[0,2,4,5,7,9,11],OPEN=[4,11,7,2,9,4],SN=["e","B","G","D","A","E"];
+const SC={maj:[0,2,4,5,7,9,11],min:[0,2,3,5,7,8,10]};
+const Q={
+ M:{i:[0,4,7],l:[0,2,4],s:"",r:"",n:"Major",d:"Bright, stable"},
+ m:{i:[0,3,7],l:[0,2,4],s:"m",r:"",lo:1,n:"Minor",d:"Darker, sad"},
+ d:{i:[0,3,6],l:[0,2,4],s:"dim",r:"°",ns:"°",lo:1,n:"Diminished",d:"Tense, unstable"},
+ a:{i:[0,4,8],l:[0,2,4],s:"aug",r:"+",n:"Augmented",d:"Dreamy, unresolved"},
+ p5:{i:[0,7],l:[0,4],s:"5",r:"5",n:"Power chord",d:"Neither major nor minor"},
+ s2:{i:[0,2,7],l:[0,1,4],s:"sus2",r:"sus2",n:"Suspended 2nd",d:"Open, airy"},
+ s4:{i:[0,5,7],l:[0,3,4],s:"sus4",r:"sus4",n:"Suspended 4th",d:"Waiting to resolve"},
+ d7:{i:[0,4,7,10],l:[0,2,4,6],s:"7",r:"7",n:"Dominant 7th",d:"Bluesy, wants to move"},
+ M7:{i:[0,4,7,11],l:[0,2,4,6],s:"maj7",r:"maj7",n:"Major 7th",d:"Smooth, jazzy"},
+ m7:{i:[0,3,7,10],l:[0,2,4,6],s:"m7",r:"7",lo:1,n:"Minor 7th",d:"Mellow"},
+ h7:{i:[0,3,6,10],l:[0,2,4,6],s:"m7♭5",r:"ø7",ns:"ø7",lo:1,n:"Half-diminished",d:"Jazz tension chord"},
+ o7:{i:[0,3,6,9],l:[0,2,4,6],s:"dim7",r:"°7",ns:"°7",lo:1,n:"Diminished 7th",d:"Spooky, symmetrical"},
+ a9:{i:[0,4,7,14],l:[0,2,4,8],s:"add9",r:"add9",n:"Added 9th",d:"Major with sparkle"},
+ s6:{i:[0,4,7,9],l:[0,2,4,5],s:"6",r:"6",n:"Major 6th",d:"Sweet, vintage"},
+ m6:{i:[0,3,7,9],l:[0,2,4,5],s:"m6",r:"6",lo:1,n:"Minor 6th",d:"Moody, film noir"},
+ n9:{i:[0,4,7,10,14],l:[0,2,4,6,8],s:"9",r:"9",n:"Dominant 9th",d:"Funky, rich"}
+};
+const IV={"5:9":"6","0:0":"R","1:2":"2","2:3":"♭3","2:4":"3","3:5":"4","4:6":"♭5","4:7":"5","4:8":"♯5","6:9":"♭♭7","6:10":"♭7","6:11":"7","8:14":"9"};
+const DIA={maj:{t:["M","m","m","M","M","m","d"],s:["M7","m7","m7","M7","d7","m7","h7"],f:"TSTSDTD"},min:{t:["m","d","M","m","m","M","M"],s:["m7","h7","M7","m7","m7","M7","d7"],f:"TSTSDSD"}};
+const FN={T:["Home","var(--home)"],S:["Away","var(--away)"],D:["Tension","var(--tens)"]};
+const FNC={T:"#4f7cf0",S:"#e3a21a",D:"#f0553d"};
+const KEYS={maj:["C","G","D","A","E","B","F","Bb","Eb","Ab","Db"],min:["A","E","B","F#","C#","D","G","C","F","Bb","Eb"]};
+const PROG={maj:[
+ {n:"Three-chord rock",w:"Rock, country, folk",s:"1 4 5*2"},
+ {n:"The pop progression",w:"Countless modern pop hits",s:"1 5 6 4"},
+ {n:"50s doo-wop",w:"Oldies and ballads",s:"1 6 4 5"},
+ {n:"Sad pop",w:"The pop chords, starting on the minor",s:"6 4 1 5"},
+ {n:"Jazz ii–V–I",w:"The backbone of jazz standards",s:"2:m7 5:d7 1:M7*2"},
+ {n:"12-bar blues",w:"Blues and early rock and roll",s:"1:d7*4 4:d7*2 1:d7*2 5:d7 4:d7 1:d7 5:d7"},
+ {n:"Canon",w:"Pachelbel, and many wedding songs",s:"1 5 6 3 4 1 4 5"},
+ {n:"Mixolydian rock",w:"Classic rock with a borrowed ♭VII",s:"1 b7:M 4 1"}
+],min:[
+ {n:"Minor rock",w:"Rock and metal riffs",s:"1 7 6 7"},
+ {n:"Minor three-chord",w:"Folk and moody pop",s:"1 4 1 5"},
+ {n:"Harmonic minor turn",w:"Major V for a stronger pull home",s:"1 4 5:M 1"},
+ {n:"Epic minor",w:"Film scores and anthems",s:"1 6 3 7"},
+ {n:"Andalusian cadence",w:"Flamenco and surf rock",s:"1 7 6 5:M"},
+ {n:"Minor ii–V–i",w:"Minor-key jazz",s:"2:h7 5:d7 1:m7*2"}
+]};
+const X=null,OPEN6=[40,45,50,55,59,64];
+/* shapes are frets then fingers, low E string first */
+const OPENS={
+ "0:M":[[X,3,2,0,1,0],[X,3,2,0,1,0]],"2:M":[[X,X,0,2,3,2],[X,X,0,1,3,2]],"4:M":[[0,2,2,1,0,0],[0,2,3,1,0,0]],
+ "7:M":[[3,2,0,0,0,3],[2,1,0,0,0,3]],"9:M":[[X,0,2,2,2,0],[X,0,1,2,3,0]],"5:M":[[X,X,3,2,1,1],[X,X,3,2,1,1]],
+ "9:m":[[X,0,2,2,1,0],[X,0,2,3,1,0]],"4:m":[[0,2,2,0,0,0],[0,2,3,0,0,0]],"2:m":[[X,X,0,2,3,1],[X,X,0,2,3,1]],
+ "4:d7":[[0,2,0,1,0,0],[0,2,0,1,0,0]],"9:d7":[[X,0,2,0,2,0],[X,0,2,0,3,0]],"2:d7":[[X,X,0,2,1,2],[X,X,0,2,1,3]],
+ "7:d7":[[3,2,0,0,0,1],[3,2,0,0,0,1]],"0:d7":[[X,3,2,3,1,0],[X,3,2,4,1,0]],"11:d7":[[X,2,1,2,0,2],[X,2,1,3,0,4]],
+ "0:M7":[[X,3,2,0,0,0],[X,3,2,0,0,0]],"5:M7":[[X,X,3,2,1,0],[X,X,3,2,1,0]],"9:M7":[[X,0,2,1,2,0],[X,0,2,1,3,0]],
+ "2:M7":[[X,X,0,2,2,2],[X,X,0,1,1,1]],"7:M7":[[3,2,0,0,0,2],[3,2,0,0,0,1]],"4:M7":[[0,2,1,1,0,0],[0,3,1,2,0,0]],
+ "9:m7":[[X,0,2,0,1,0],[X,0,2,0,1,0]],"4:m7":[[0,2,2,0,3,0],[0,1,2,0,3,0]],"2:m7":[[X,X,0,2,1,1],[X,X,0,2,1,1]],
+ "11:m7":[[X,2,0,2,0,2],[X,1,0,2,0,3]],"9:s2":[[X,0,2,2,0,0],[X,0,1,2,0,0]],"9:s4":[[X,0,2,2,3,0],[X,0,1,2,3,0]],
+ "2:s2":[[X,X,0,2,3,0],[X,X,0,1,3,0]],"2:s4":[[X,X,0,2,3,3],[X,X,0,1,3,4]],"4:s4":[[0,2,2,2,0,0],[0,2,3,4,0,0]],
+ "4:p5":[[0,2,2,X,X,X],[0,1,2,X,X,X]],"9:p5":[[X,0,2,2,X,X],[X,0,1,2,X,X]],"2:p5":[[X,X,0,2,3,X],[X,X,0,1,3,X]],
+ "0:a9":[[X,3,2,0,3,0],[X,2,1,0,3,0]],"7:a9":[[3,0,0,2,0,3],[2,0,0,1,0,3]],
+ "7:s6":[[3,2,0,0,0,0],[2,1,0,0,0,0]],"0:s6":[[X,3,2,2,1,0],[X,4,2,3,1,0]],"2:s6":[[X,X,0,2,0,2],[X,X,0,1,0,2]],
+ "9:s6":[[X,0,2,2,2,2],[X,0,1,1,1,1]],"4:s6":[[0,2,2,1,2,0],[0,2,3,1,4,0]],
+ "9:m6":[[X,0,2,2,1,2],[X,0,2,3,1,4]],"4:m6":[[0,2,2,0,2,0],[0,2,3,0,4,0]],"2:m6":[[X,X,0,2,0,1],[X,X,0,2,0,1]],
+ "4:n9":[[0,2,0,1,0,2],[0,2,0,1,0,3]]
+};
+/* movable shapes, offsets from the root fret */
+const EF={M:[[0,2,2,1,0,0],[1,3,4,2,1,1]],m:[[0,2,2,0,0,0],[1,3,4,1,1,1]],d7:[[0,2,0,1,0,0],[1,3,1,2,1,1]],
+ M7:[[0,X,1,1,0,X],[2,X,3,4,1,X]],m7:[[0,2,0,0,0,0],[1,3,1,1,1,1]],h7:[[0,X,0,0,-1,X],[2,X,3,4,1,X]],
+ o7:[[0,X,-1,0,-1,X],[2,X,1,3,1,X]],d:[[0,1,2,0,X,X],[2,3,4,1,X,X]],a:[[0,X,2,1,1,0],[1,X,4,2,3,1]],
+ p5:[[0,2,2,X,X,X],[1,3,4,X,X,X]],s4:[[0,2,2,2,0,0],[1,2,3,4,1,1]],a9:[[0,2,4,1,0,0],[1,3,4,2,1,1]],
+ s6:[[0,X,-1,1,0,X],[2,X,1,4,3,X]],m6:[[0,X,-1,0,0,X],[2,X,1,3,4,X]],n9:[[0,2,0,1,0,2],[1,3,1,2,1,4]]};
+const AF={M:[[X,0,2,2,2,0],[X,1,3,3,3,1]],m:[[X,0,2,2,1,0],[X,1,3,4,2,1]],d7:[[X,0,2,0,2,0],[X,1,3,1,4,1]],
+ M7:[[X,0,2,1,2,0],[X,1,3,2,4,1]],m7:[[X,0,2,0,1,0],[X,1,3,1,2,1]],h7:[[X,0,1,0,1,X],[X,1,3,2,4,X]],
+ o7:[[X,0,1,-1,1,X],[X,2,3,1,4,X]],d:[[X,0,1,2,1,X],[X,1,2,4,3,X]],a:[[X,0,-1,-2,-2,X],[X,4,3,1,1,X]],
+ p5:[[X,0,2,2,X,X],[X,1,3,4,X,X]],s2:[[X,0,2,2,0,0],[X,1,3,4,1,1]],s4:[[X,0,2,2,3,0],[X,1,2,3,4,1]],a9:[[X,0,2,4,2,0],[X,1,2,4,3,1]],
+ s6:[[X,0,2,2,2,2],[X,1,3,3,3,3]],m6:[[X,0,2,2,1,2],[X,1,3,3,2,4]],n9:[[X,0,-1,0,0,0],[X,2,1,3,3,3]]};
+function voicings(c){
+  const out=[],seen=new Set(),pcs=c.tones.map(t=>t.pc);
+  const add=(f,g,kind,r)=>{
+    if(f.some(x=>x!=null&&x<0))return;const k=f.join(",");if(seen.has(k))return;
+    const pl=f.map((x,i)=>x==null?null:(OPEN6[i]+x)%12);
+    if(pl.some(p=>p!=null&&!pcs.includes(p))||!pl.includes(c.rpc)||pl.filter(p=>p!=null).length<2)return;
+    seen.add(k);out.push({f,g,kind,r});
+  };
+  const o=OPENS[c.rpc+":"+c.q];if(o)add(o[0],o[1],"open",0);
+  for(const [T,kind,base] of [[EF,"e",4],[AF,"a",9]]){
+    const t=T[c.q];if(!t)continue;let r=(c.rpc-base+12)%12;
+    if(t[0].some(x=>x!=null&&x+r<0))r+=12;
+    add(t[0].map(x=>x==null?null:x+r),t[0].map((x,i)=>x==null?null:r==0?(x==0?0:t[1][i]-1):t[1][i]),kind,r);
+  }
+  const w=v=>v.kind=="open"||v.r==0?0:1;
+  return out.sort((a,b)=>w(a)-w(b)||a.r-b.r);
+}
+const barres=v=>{const m={};v.f.forEach((f,i)=>{if(f>0&&v.g[i]>0){const k=v.g[i]+":"+f;(m[k]=m[k]||[]).push(i)}});return Object.entries(m).filter(e=>e[1].length>1).map(([k,a])=>({f:+k.split(":")[1],a:Math.min(...a),b:Math.max(...a)}))};
+let curV=null;
+const S={key:"A",mode:"min",sev:"0",lab:"n",num:"r",scale:true,view:"shape",rhy:"4",p:"c:0",i:0,ov:null,vp:{},cust:null,edl:null};
+try{const v=JSON.parse(localStorage.getItem("cpx1")||"{}");for(const k of ["key","mode","sev","lab","num","scale","view","rhy","p","vp","cust"])if(k in v)S[k]=v[k]}catch(e){}
+if(!S.vp||typeof S.vp!="object")S.vp={};
+if(!["8","4","2","1"].includes(S.rhy))S.rhy="4";
+if(!Array.isArray(S.cust)){S.cust=[{n:"My progression",c:"Fmaj7 G6 E Am E9 Bdim Am"}];S.p="c:0";S.mode="min";S.key="A"}
+const isC=()=>typeof S.p=="string";
+const custOf=()=>isC()?S.cust[+S.p.slice(2)]:null;
+if(isC()&&!custOf())S.p=S.cust.length?"c:0":0;
+/* the shape picked for each chord name, so it sticks wherever that chord appears */
+const vpick=(c,vv)=>{const i=S.vp[c.sym]|0;return i<vv.length?i:0};
+if(!KEYS[S.mode]||!KEYS[S.mode].includes(S.key)){S.mode="maj";S.key="G"}
+if(!isC()&&!PROG[S.mode][S.p])S.p=0;
+const save=()=>{try{localStorage.setItem("cpx1",JSON.stringify({key:S.key,mode:S.mode,sev:S.sev,lab:S.lab,num:S.num,scale:S.scale,view:S.view,rhy:S.rhy,p:S.p,vp:S.vp,cust:S.cust}))}catch(e){}};
+
+const acc=a=>a<0?"♭".repeat(-a):"♯".repeat(a);
+const nm=(l,pc)=>{const a=((pc-NAT[l%7])%12+18)%12-6;return LET[l%7]+acc(a)};
+const kp=k=>{const l=LET.indexOf(k[0]),a=k[1]=="b"?-1:k[1]=="#"?1:0;return{l,pc:(NAT[l]+a+12)%12,name:LET[l]+acc(a)}};
+const parse=t=>{const m=t.match(/^(b?)(\d)(?::(\w+))?(?:\*(\d+))?$/);return{d:+m[2]-1,a:m[1]?-1:0,q:m[3]||null,b:+(m[4]||1)}};
+/* typed chord names: root letter, accidental, quality suffix, optional *bars */
+const QMAP={"":"M","M":"M","maj":"M","Maj":"M","m":"m","min":"m","-":"m","dim":"d","°":"d","o":"d","aug":"a","+":"a","5":"p5","sus2":"s2","sus4":"s4","sus":"s4",
+ "7":"d7","dom7":"d7","M7":"M7","maj7":"M7","Maj7":"M7","ma7":"M7","Δ":"M7","Δ7":"M7","m7":"m7","min7":"m7","-7":"m7",
+ "m7b5":"h7","m7♭5":"h7","ø":"h7","ø7":"h7","dim7":"o7","°7":"o7","o7":"o7","add9":"a9","6":"s6","M6":"s6","maj6":"s6","m6":"m6","min6":"m6","9":"n9"};
+function parseAbs(txt){
+  const ok=[],bad=[];
+  for(const t of String(txt||"").split(/[\s,|]+/).filter(Boolean)){
+    const m=t.match(/^([A-Ga-g])([#b♯♭]?)(.*?)(?:\*(\d+))?$/),q=m&&QMAP[m[3]];
+    if(!m||!q){bad.push(t);continue}
+    const l=LET.indexOf(m[1].toUpperCase()),a="#♯".includes(m[2])&&m[2]?1:"b♭".includes(m[2])&&m[2]?-1:0;
+    ok.push({l,pc:(NAT[l]+a+12)%12,q,b:Math.min(8,Math.max(1,+(m[4]||1)))});
+  }
+  return{ok,bad};
+}
+const toStep=t=>{const K=kp(S.key),d=(t.l-K.l+7)%7,a=((t.pc-K.pc-SC[S.mode][d])%12+18)%12-6;return{d,a,q:t.q,b:t.b}};
+function fitKey(txt){
+  const ch=parseAbs(txt).ok;let best=null;
+  for(const mode of ["maj","min"])for(const k of KEYS[mode]){
+    const K=kp(k),sc=SC[mode].map(i=>(K.pc+i)%12);let s=0;
+    ch.forEach((t,j)=>{if(Q[t.q].i.every(i=>sc.includes((t.pc+i)%12)))s++;if((j==0||j==ch.length-1)&&t.pc==K.pc)s+=.5});
+    if(!best||s>best.s)best={s,mode,k};
+  }
+  return best;
+}
+const steps=()=>{if(isC()){const st=parseAbs(custOf().c).ok.map(toStep);return st.length?st:[{d:0,a:0,q:null,b:1}]}return PROG[S.mode][S.p].s.split(" ").map(parse)};
+const RN=["I","II","III","IV","V","VI","VII"];
+function chord(st){
+  const K=kp(S.key),sc=SC[S.mode],q=st.q||(S.sev=="1"?DIA[S.mode].s:DIA[S.mode].t)[st.d],D=Q[q];
+  const rl=K.l+st.d,rpc=(K.pc+sc[st.d]+st.a+12)%12;
+  const tones=D.i.map((iv,k)=>({n:nm(rl+D.l[k],(rpc+iv)%12),pc:(rpc+iv)%12,iv:IV[D.l[k]+":"+iv]||""}));
+  const base=D.lo?RN[st.d].toLowerCase():RN[st.d],pre=acc(st.a);
+  return{q,D,rpc,tones,d:st.d,a:st.a,sym:tones[0].n+D.s,rn:pre+base+D.r,nash:pre+(st.d+1)+(D.ns??D.s),f:st.a?"S":DIA[S.mode].f[st.d]};
+}
+const lab=c=>S.num=="r"?c.rn:c.nash;
+const cur=()=>S.ov||steps()[S.i]||steps()[0];
+const $=id=>document.getElementById(id);
+
+function render(){
+  save();
+  const K=kp(S.key),mn=S.mode=="maj"?"major":"minor";
+  $("keys").innerHTML=KEYS[S.mode].map(k=>`<button data-key="${k}" aria-pressed="${k==S.key}">${kp(k).name}${S.mode=="min"?"m":""}</button>`).join("");
+  document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(S[g.dataset.k])==b.dataset.v)));
+  $("scale").checked=S.scale;
+  $("plist").innerHTML=PROG[S.mode].map((p,j)=>{const cs=p.s.split(" ").map(parse).map(chord);return `<button data-p="${j}" aria-pressed="${String(j)===String(S.p)}"><b>${p.n}</b><span class="rn">${cs.map(lab).join(" – ")}</span><small>${p.w}</small></button>`}).join("");
+  const esc=x=>String(x).replace(/[&<>"']/g,ch=>"&#"+ch.charCodeAt(0)+";");
+  $("mylist").innerHTML=S.cust.map((p,j)=>{const cs=parseAbs(p.c).ok.map(toStep).map(chord);return `<button data-p="c:${j}" aria-pressed="${"c:"+j===S.p}"><b>${esc(p.n||"Untitled")}</b><span class="rn">${cs.map(x=>x.sym).join(" – ")||"No chords yet"}</span><small>${cs.map(lab).join(" – ")}</small></button>`}).join("")||`<p class="mut" style="margin:0;font-size:15px">None yet. Press New to start one.</p>`;
+  const cp=custOf();
+  $("edon").hidden=!cp;$("edoff").hidden=!!cp;
+  if(cp){
+    if(S.edl!==S.p){$("cname").value=cp.n;$("cchords").value=cp.c;S.edl=S.p}
+    const bad=parseAbs(cp.c).bad;
+    $("cerr").textContent=bad.length?`Not recognised: ${bad.join(", ")}`:"";
+  }else S.edl=null;
+  const st=steps();
+  $("ptitle").textContent=`${cp?(cp.n||"Untitled"):PROG[S.mode][S.p].n} in ${K.name} ${mn}`;
+  $("tl").innerHTML=st.map((s,j)=>{const c=chord(s);return `<button data-i="${j}" aria-current="${!S.ov&&j==S.i}"><span class="num">${lab(c)}</span><span class="sy">${c.sym}</span><small><i class="dot" style="background:${FN[c.f][1]}"></i>${FN[c.f][0]}${s.b>1?` · ${s.b} bars`:""}</small></button>`}).join("");
+  const c=chord(cur());
+  $("sym").textContent=c.sym;
+  $("rn").textContent=lab(c);
+  $("fn").innerHTML=`<i class="dot" style="background:${FNC[c.f]}"></i> ${FN[c.f][0]}`;
+  $("qn").textContent=c.D.n;
+  $("tones").innerHTML=c.tones.map(t=>`<span><b>${t.n}</b><i>${t.iv}</i></span>`).join("");
+  const vs=voicings(c),vi=vpick(c,vs);curV=vs[vi]||null;
+  const shp=S.view=="shape";
+  $("vnav").hidden=!shp;
+  $("vprev").disabled=$("vnext").disabled=vs.length<2;
+  if(curV){
+    const br=barres(curV).length>0,sn=curV.kind=="e"?"6th (low E)":"5th (A)";
+    $("vname").textContent=`Shape ${vi+1} of ${vs.length}${vi==0?", easiest":""}`;
+    $("vdesc").textContent=curV.kind=="open"?"Open chord":curV.r==0?"Open shape":`${br?"Barre chord":"Movable shape"}, root on the ${sn} string at fret ${curV.r}`;
+  }else{$("vname").textContent="No shape yet";$("vdesc").textContent="Try All notes for this one"}
+  $("bcap").textContent=shp?"Standard tuning, high e string on top. Play the circled notes; × means don't play that string. Large coloured circle is the root.":"Every place this chord's notes appear on the neck, for finding new shapes. Standard tuning, high e string on top. Large coloured circle is the root.";
+  $("ktitle").textContent=`Chords in ${K.name} ${mn}`;
+  const used={};st.forEach((s,j)=>{if(!s.a){(used[s.d]=used[s.d]||[]).push(j+1)}});
+  const cd=cur();
+  $("kr").innerHTML=[0,1,2,3,4,5,6].map(d=>{const k=chord({d,a:0,q:null}),u=used[d]||[];const isc=cd.d==d&&!cd.a;return `<button data-d="${d}" class="${u.length?"on":""}" aria-current="${isc}" style="--fc:${FN[k.f][1]}"><span class="badges">${u.slice(0,4).map(n=>`<i>${n}</i>`).join("")}</span><span class="num">${lab(k)}</span><span class="sy">${k.sym}</span><small>${k.tones.map(t=>t.n).join(" ")}</small><small>${FN[k.f][0]}</small></button>`}).join("");
+  $("ttitle").textContent=`Chord types on ${c.tones[0].n}`;
+  $("types").innerHTML=Object.keys(Q).map(q=>{const t=chord({d:cd.d,a:cd.a,q});return `<button data-q="${q}" aria-pressed="${q==c.q}"><span class="sy">${t.sym}</span><small>${Q[q].n}: ${t.tones.map(x=>x.iv).join(" ")}</small><small>${Q[q].d}</small></button>`}).join("");
+  draw();
+}
+
+const svg=$("board");
+function draw(){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const c=chord(cur()),N=15,lm=24,oc=40,x0=lm+oc,x1=W-10,top=8,bot=26,bh=H-top-bot,shp=S.view=="shape";
+  const fx=f=>x0+(x1-x0)*(1-2**(-f/12))/(1-2**(-N/12));
+  const sy=s=>top+bh*(s+.5)/6;
+  const r=Math.max(9,Math.min(15,bh/6*.42,(fx(N)-fx(N-1))*.42));
+  const K=kp(S.key),scale=SC[S.mode].map(i=>(K.pc+i)%12);
+  const pcs=c.tones.map(t=>t.pc);
+  let o=`<defs><linearGradient id="rw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3624"/><stop offset="1" stop-color="#3b2216"/></linearGradient></defs>`;
+  o+=`<rect x="${x0}" y="${top}" width="${x1-x0}" height="${bh}" rx="3" fill="url(#rw)"/>`;
+  for(const f of [3,5,7,9,12,15])if(f<=N){const x=(fx(f-1)+fx(f))/2;o+=f==12?`<circle cx="${x}" cy="${sy(1.5)}" r="5" fill="#e9dcc6" opacity=".3"/><circle cx="${x}" cy="${sy(3.5)}" r="5" fill="#e9dcc6" opacity=".3"/>`:`<circle cx="${x}" cy="${top+bh/2}" r="5" fill="#e9dcc6" opacity=".3"/>`}
+  for(let f=1;f<=N;f++)o+=`<line x1="${fx(f)}" y1="${top}" x2="${fx(f)}" y2="${top+bh}" stroke="#c9c6c0" stroke-width="2"/>`;
+  o+=`<rect x="${x0-5}" y="${top-2}" width="6" height="${bh+4}" rx="2" fill="#efe4cf"/>`;
+  for(let s=0;s<6;s++){o+=`<line x1="${lm+4}" y1="${sy(s)}" x2="${x1}" y2="${sy(s)}" stroke="#d9cfbd" stroke-width="${.8+s*.35}"/>`;o+=`<text x="${lm-6}" y="${sy(s)+4.5}" text-anchor="end" font-size="13" fill="#cdbfae" font-family="Barlow">${SN[s]}</text>`}
+  for(let f=1;f<=N;f++)o+=`<text x="${(fx(f-1)+fx(f))/2}" y="${H-7}" text-anchor="middle" font-size="13" fill="#cdbfae" font-family="Barlow">${f}</text>`;
+  for(let s=0;s<6;s++)for(let f=0;f<=N;f++){
+    const pc=(OPEN[s]+f)%12,x=f?(fx(f-1)+fx(f))/2:x0-oc/2,y=sy(s),vf=shp&&curV?curV.f[5-s]:undefined;
+    if(shp&&curV&&f==0&&vf==null){o+=`<text x="${x}" y="${y+6}" text-anchor="middle" font-size="18" font-weight="700" fill="#cdbfae" font-family="Barlow">×</text>`;continue}
+    const k=shp&&curV&&vf!==f?-1:pcs.indexOf(pc);
+    if(k<0){if(!shp&&S.scale&&scale.includes(pc))o+=`<circle cx="${x}" cy="${y}" r="3.5" fill="#f4ece2" opacity=".35"/>`;continue}
+    const t=c.tones[k],txt=S.lab=="n"?t.n:t.iv,root=k==0,rr=root?r+1.5:r;
+    o+=`<circle cx="${x}" cy="${y}" r="${rr}" fill="${root?FNC[c.f]:"#f4ead8"}" stroke="${root?"#fff":"#2a1810"}" stroke-width="${root?2:1}"/>`;
+    o+=`<text x="${x}" y="${y+4.3}" text-anchor="middle" font-size="${txt.length>2?10:12.5}" font-weight="700" fill="${root?"#fff":"#2a1810"}" font-family="Barlow">${txt}</text>`;
+  }
+  svg.innerHTML=o;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+
+let ac=null;
+function pluck(m,t,v){
+  const f=440*2**((m-69)/12),o=ac.createOscillator(),o2=ac.createOscillator(),g2=ac.createGain(),lp=ac.createBiquadFilter(),g=ac.createGain();
+  o.type="triangle";o.frequency.value=f;o2.type="sine";o2.frequency.value=f*2;g2.gain.value=.25;
+  lp.type="lowpass";lp.frequency.setValueAtTime(Math.min(6000,f*8),t);lp.frequency.exponentialRampToValueAtTime(Math.max(220,f*1.5),t+1.2);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.1*v,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+2.2);
+  o.connect(lp);o2.connect(g2);g2.connect(lp);lp.connect(g);g.connect(ac.destination);
+  o.start(t);o2.start(t);o.stop(t+2.3);o2.stop(t+2.3);
+}
+function strum(c,v,up){
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state=="suspended")ac.resume()}catch(e){return}
+  const b=40+((c.rpc-4+12)%12),iv=c.D.i;
+  let ns=[...iv.map(i=>b+i),b+12].concat(iv.length<4?[b+12+iv[1]]:[]);
+  if(S.view=="shape"){const vv=voicings(c),vo=vv[vpick(c,vv)];if(vo)ns=vo.f.map((f,i)=>f==null?null:OPEN6[i]+f).filter(m=>m!=null)}
+  if(up)ns=ns.slice(-4).reverse();
+  ns.forEach((m,k)=>pluck(m,ac.currentTime+.01+k*(up?.014:.022),v));
+}
+
+let timer=null,beat=0,bar=0;
+function tick(){
+  const st=steps();
+  /* beat counts eighth notes, 8 per bar of 4/4; the rhythm setting is eighths between strums */
+  if(beat==0){if(bar>=st[S.i].b){bar=0;S.i=(S.i+1)%st.length}if(bar==0)render()}
+  const n=+S.rhy||4;
+  if(beat%n==0)strum(chord(st[S.i]),beat==0?1:beat%4==0?.7:beat%2==0?.55:.4,beat%2==1);
+  beat++;if(beat==8){beat=0;bar++}
+}
+function stop(){clearInterval(timer);timer=null;$("play").textContent="Play"}
+function start(){S.ov=null;if(!steps()[S.i])S.i=0;beat=0;bar=0;$("play").textContent="Stop";tick();timer=setInterval(tick,30000/+$("bpm").value)}
+$("play").onclick=()=>timer?stop():start();
+$("bpm").oninput=e=>{$("bpmv").textContent=e.target.value+" bpm";if(timer){clearInterval(timer);timer=setInterval(tick,30000/+e.target.value)}};
+$("hear").onclick=()=>strum(chord(cur()),1);
+const vstep=d=>{const c=chord(cur()),vv=voicings(c),n=vv.length;if(n<2)return;const i=(vpick(c,vv)+d+n)%n;if(i)S.vp[c.sym]=i;else delete S.vp[c.sym];render();if(!timer)strum(c,1)};
+$("vprev").onclick=()=>vstep(-1);$("vnext").onclick=()=>vstep(1);
+
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.key){S.key=b.dataset.key;render()}
+  else if(b.parentElement.classList.contains("seg")){const k=b.parentElement.dataset.k;if(S[k]==b.dataset.v)return;S[k]=b.dataset.v;
+    if(k=="mode"){S.key=KEYS[S.mode][0];if(!isC())S.p=S.mode=="maj"?1:0;S.i=0;S.ov=null;bar=0;beat=0}render()}
+  else if(b.dataset.p){const p=b.dataset.p;S.p=p.startsWith("c:")?p:+p;S.i=0;S.ov=null;bar=0;beat=0;render()}
+  else if(b.dataset.i){S.i=+b.dataset.i;S.ov=null;bar=0;beat=0;render();if(!timer)strum(chord(cur()),1)}
+  else if(b.dataset.d){S.ov={d:+b.dataset.d,a:0,q:null,b:1};render();if(!timer)strum(chord(cur()),1)}
+  else if(b.dataset.q){const c=cur();S.ov={d:c.d,a:c.a,q:b.dataset.q,b:1};if(timer)stop();render();strum(chord(cur()),1)}
+});
+$("scale").onchange=e=>{S.scale=e.target.checked;render()};
+const pick=p=>{S.p=p;S.i=0;S.ov=null;bar=0;beat=0;S.edl=null};
+$("cchords").oninput=e=>{const cp=custOf();if(!cp)return;cp.c=e.target.value;if(S.i>=steps().length)S.i=0;render()};
+$("cname").oninput=e=>{const cp=custOf();if(!cp)return;cp.n=e.target.value;render()};
+$("cfit").onclick=()=>{const cp=custOf();if(!cp)return;const f=fitKey(cp.c);if(f&&f.s>0){S.mode=f.mode;S.key=f.k}render()};
+const addNew=(n,c)=>{S.cust.push({n,c});pick("c:"+(S.cust.length-1));render();$("cchords").focus()};
+$("cnew").onclick=$("cnew2").onclick=()=>addNew(`Progression ${S.cust.length+1}`,"Am F C G");
+$("ccopy").onclick=()=>addNew(`${PROG[S.mode][S.p].n} (copy)`,steps().map(st=>chord(st).sym+(st.b>1?"*"+st.b:"")).join(" "));
+$("cdel").onclick=()=>{const j=+S.p.slice(2);S.cust.splice(j,1);pick(S.cust.length?"c:"+Math.min(j,S.cust.length-1):(S.mode=="maj"?1:0));render()};
+render();
+}
+</script>
+</body>
+</html>
