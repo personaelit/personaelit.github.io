@@ -49,6 +49,11 @@ h1{font-size:clamp(32px,4.4vw,48px)}
 .dots span.on{background:#fff7f0;color:#2a0a10;border-color:#fff7f0}
 .dots span.acc.on{background:var(--brass);border-color:var(--brass)}
 .keys{font-size:14px;opacity:.85;margin:6px 0 0}
+.dots span{transition:box-shadow .08s}
+.dots span.k{box-shadow:0 0 0 5px #f2b632}.dots span.e{box-shadow:0 0 0 5px #82b1ff}.dots span.l{box-shadow:0 0 0 5px #ff8a73}
+.hfb{font-weight:700;font-size:clamp(20px,2.6vw,26px);min-height:1.4em;margin:4px 0 0;font-variant-numeric:tabular-nums}
+.hfb.k{color:#f2b632}.hfb.e{color:#82b1ff}.hfb.l{color:#ff8a73}.hfb.x{color:#fff7f0;opacity:.75}
+.hfb small{font-size:15px;font-weight:600;color:#fff7f0;opacity:.8}
 .settings{display:flex;flex-wrap:wrap;gap:12px 22px;margin-top:clamp(20px,3vw,36px);padding-top:20px;border-top:1px solid rgba(255,247,240,.25);align-items:flex-end}
 .settings label,.fields label{display:flex;flex-direction:column;gap:4px;font-size:14px}
 .settings select{background:#fff7f0;color:#2a0a10;border-color:transparent}
@@ -95,6 +100,7 @@ label.chk{flex-direction:row!important;align-items:center;gap:10px!important;min
    </div>
    <div class="row"><button id="go" class="go">Start</button><button id="taptempo">Tap tempo</button></div>
    <div id="dots" class="dots" aria-hidden="true"></div>
+   <p id="hfb" class="hfb" aria-hidden="true"></p>
    <p class="keys">Space taps along (and starts the click). Arrow keys nudge the tempo, Shift for 5 at a time. T is tap tempo, Esc stops.</p>
   </div>
  </div>
@@ -267,7 +273,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const MODES={steady:'Steady click',gap:'Gap click',speed:'Speed trainer'};
 const MARKS=[[40,'Grave'],[60,'Largo'],[66,'Larghetto'],[76,'Adagio'],[108,'Andante'],[120,'Moderato'],[156,'Allegro'],[176,'Vivace'],[200,'Presto'],[999,'Prestissimo']];
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const pend=$('pend'),wt=$('wt'),lamp=$('lamp'),hero=$('hero'),dots=$('dots'),meter=$('meter'),fb=$('fb'),pad=$('pad'),status=$('status');
+const hfb=$('hfb'),pend=$('pend'),wt=$('wt'),lamp=$('lamp'),hero=$('hero'),dots=$('dots'),meter=$('meter'),fb=$('fb'),pad=$('pad'),status=$('status');
 
 let t='';for(let i=0;i<15;i++){const y=86+i*16;t+=i%2?`M144 ${y}h12`:`M138 ${y}h24`}
 $('ticks').setAttribute('d',t);
@@ -314,8 +320,8 @@ function sched(){
   const k=sub?'sub':S.accent&&beat===0?'accent':S.accent&&S.beats===6&&beat===3?'mid':'beat';
   if(!m)click(nextT,k);
   queue.push({t:nextT,beat,sub,bar,m,bpm:cur});
-  if(!sub){beats.push({t:nextT,dur:60/cur,gb,m,hit:false});if(beats.length>32)beats.shift()}
-  grid.push({t:nextT,dur:60/cur/S.sub,m,hit:false});if(grid.length>64)grid.shift();
+  if(!sub){beats.push({t:nextT,dur:60/cur,gb,m,beat,hit:false});if(beats.length>32)beats.shift()}
+  grid.push({t:nextT,dur:60/cur/S.sub,m,beat,sub,hit:false});if(grid.length>64)grid.shift();
   nextT+=60/cur/S.sub;
   if(++sub>=S.sub){sub=0;gb++;
    if(++beat>=S.beats){beat=0;bar++;
@@ -338,7 +344,7 @@ function stop(){
  if(!running)return;running=false;clearInterval(timer);
  master.disconnect();master=ctx.createGain();master.connect(ctx.destination);
  $('go').textContent='Start';$('go').classList.remove('on');hero.classList.remove('gap');
- [...dots.children].forEach(d=>d.classList.remove('on'));pend.setAttribute('transform','');
+ [...dots.children].forEach(d=>d.classList.remove('on','k','e','l'));hfb.className='hfb';hfb.textContent='';pend.setAttribute('transform','');
  status.textContent='Stopped. Press Start or Space.';
  if(S.mode==='speed')showBpm(S.bpm);
  if(taps.length>=8){
@@ -380,7 +386,7 @@ function calc(){
  const g=taps.filter(x=>x.m);const gp=g.length?Math.round(g.filter(x=>Math.abs(x.off)<=35).length/g.length*100):null;
  return{n,mean,sd,pk,gp,gn:g.length};
 }
-function resetStats(){meter.querySelectorAll('.mk').forEach(m=>m.remove());fb.className='fb big';fb.textContent='Tap on every click.';stats()}
+function resetStats(){meter.querySelectorAll('.mk').forEach(m=>m.remove());hfb.className='hfb';hfb.textContent='';fb.className='fb big';fb.textContent='Tap on every click.';stats()}
 function stats(){
  const s=calc();
  $('sN').textContent=s.n;$('sAvg').textContent=(s.mean>0.5?'+':'')+Math.round(s.mean)+' ms';
@@ -399,18 +405,30 @@ function score(at,list,src,win){
  let best=null;for(const b of list)if(!best||Math.abs(at-b.t)<Math.abs(at-best.t))best=b;
  if(!best)return;
  const off=(at-best.t)*1000;
- if(Math.abs(off)>best.dur*1000*win)return;
+ if(Math.abs(off)>best.dur*1000*win){if(src==='mic')heroMsg('x','Strum heard, but not near a click');return}
  if(src==='tap'){pad.classList.add('hit');setTimeout(()=>pad.classList.remove('hit'),80)}
  if(best.hit){if(src==='tap'){fb.className='fb big';fb.textContent='One tap per beat'}return}
  best.hit=true;taps.push({off,m:best.m,src});
  const a=Math.abs(off),c=a<=35?'k':off<0?'e':'l';
  fb.className='fb big '+c;
+ heroHit(c,off,src,best);
  fb.textContent=`${src==='mic'?'Strum ':''}${off>0.5?'+':''}${Math.round(off)} ms, ${a<=20?'locked in':a<=35?'in the pocket':off<0?'early':'late'}`;
  const mk=document.createElement('span');mk.className='mk '+c;
  mk.style.left=(50+Math.max(-150,Math.min(150,off))/150*50)+'%';meter.appendChild(mk);
  const all=meter.querySelectorAll('.mk');if(all.length>20)all[0].remove();
  meter.querySelectorAll('.mk').forEach((m,i,l)=>m.style.opacity=(0.2+0.8*(i+1)/l.length).toFixed(2));
  stats();
+}
+/* live readout in the hero, next to the beat lights, so feedback is visible while playing */
+let hfbT=0;
+function heroMsg(c,html){hfb.className='hfb '+c;hfb.innerHTML=html;clearTimeout(hfbT);hfbT=setTimeout(()=>hfb.classList.add('x'),1500)}
+function heroHit(c,off,src,b){
+ const a=Math.abs(off),word=a<=20?'Locked in':a<=35?'In the pocket':off<0?'Early':'Late';
+ const what=!b.sub?`beat ${b.beat+1}`:S.sub===2?`the "and" of ${b.beat+1}`:`${b.beat+1}, part ${b.sub+1}`;
+ heroMsg(c,`${word} ${off>0.5?'+':off<-0.5?'−':''}${Math.round(a)} ms <small>on ${what} · ${calc().pk}% in the pocket</small>`);
+ const d=dots.children[b.beat];if(!d)return;
+ d.classList.remove('k','e','l');void d.offsetWidth;d.classList.add(c);
+ clearTimeout(d._t);d._t=setTimeout(()=>d.classList.remove(c),400);
 }
 function tap(pt){if(!running){start();return}score(heard(pt)-S.cal/1000,beats,'tap',.5)}
 
@@ -454,7 +472,7 @@ function micOff(){if(!mic)return;mic.st.getTracks().forEach(t=>t.stop());mic.src
  $('micbtn').textContent='Turn on microphone';$('micbtn').classList.remove('on');$('micst').textContent='Off';$('lvlb').style.width='0'}
 function micOnset(t,e){
  const lv=$('lvl');lv.classList.add('hit');setTimeout(()=>lv.classList.remove('hit'),80);
- if(!running)return;
+ if(!running){if(mic)heroMsg('x','Mic hears you. Press Start to score your timing.');return}
  if(cal){
   let b=null;for(let i=beats.length-1;i>=0;i--)if(beats[i].t<=t){b=beats[i];break}
   if(b&&!b.m&&t-b.t<.5&&!b.cal){b.cal=1;cal.offs.push((t-b.t)*1000);cal.lv.push(e);micMsg(`Calibrating: heard ${cal.offs.length} of 8 clicks.`);if(cal.offs.length>=8)finishCal(cal.id)}
