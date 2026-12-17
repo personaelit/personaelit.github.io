@@ -102,6 +102,32 @@ if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)addEve
 .tile .sub{display:block;color:#b9b3dd;font-size:13px;font-weight:600}
 .scores{border-top:1px solid var(--line)}
 .scores p{color:var(--mute);margin:6px 0 0}
+.maker{margin-bottom:36px}
+.maker>p{color:var(--mute);margin:6px 0 0;max-width:68ch}
+.maker .ghost{border-color:var(--line);background:var(--card)}
+.mk-bar{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;margin-top:14px}
+.mk-bar label{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
+.mk-bar select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 10px;max-width:100%}
+.mk-bar input[type=checkbox]{width:20px;height:20px;accent-color:var(--lime)}
+.lens{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.lens button{min-height:44px;min-width:48px;padding:0 12px;border:0;background:none;font-weight:600}
+.lens button+button{border-left:1px solid var(--line)}
+.lens button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.rec{background:var(--rose);color:#2a0612}
+.rec.on{animation:recpulse 1.2s ease-in-out infinite}
+@keyframes recpulse{50%{box-shadow:0 0 0 6px #ff6f9144}}
+#recstat{font-weight:600;color:var(--mute)}
+.fb-scroll{overflow-x:auto;margin-top:14px;border-radius:12px;-webkit-overflow-scrolling:touch}
+.fb{display:grid;grid-template-columns:54px repeat(12,minmax(52px,1fr));min-width:700px;background:linear-gradient(#3a2618,#2a1a10);border-radius:12px;padding:8px 0 4px}
+.fb button{position:relative;height:42px;border:0;padding:0;background:none;border-right:2px solid #cdbb9c77}
+.fb button.open{border-right:7px solid #eadfc8;background:#0000002a}
+.fb button::before{content:"";position:absolute;left:0;right:0;top:50%;height:var(--sw);transform:translateY(-50%);background:linear-gradient(#f1ebdf,#a59a86)}
+.fb button span{position:relative;display:inline-grid;place-items:center;min-width:34px;height:28px;padding:0 5px;border-radius:14px;font:700 15px "Barlow Condensed",sans-serif;background:#15122ed9;color:#eeebff;opacity:.9;transition:opacity .1s,background .1s}
+.fb button.sh span{opacity:.5;font-size:13px}
+.fb button:hover span,.fb button:focus-visible span{opacity:1;background:#2c2852}
+.fb button.lit span{opacity:1;background:var(--lime);color:#1a2600}
+.fb button:disabled{cursor:default}
+.fb .num{text-align:center;font:600 13px Barlow,sans-serif;color:#cdbb9c;padding-top:2px}
 .scores .ghost{border-color:var(--line);background:var(--card)}
 .rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:14px 0}
 .results p{margin:8px 0;color:#d6d1f5}
@@ -175,7 +201,27 @@ if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)addEve
 </section>
 
 <section>
-  <div class="wrap write">
+  <div class="wrap">
+  <div class="maker">
+    <h2>Melody maker</h2>
+    <p>Tap the fretboard to add a note to the melody below, using the note length you pick. Or record straight from your guitar: play one note at a time and each one is written down.</p>
+    <div class="mk-bar">
+      <div class="lens" role="group" aria-label="Note length">
+        <button data-len=".5">½ beat</button><button data-len="1">1 beat</button><button data-len="2">2</button><button data-len="3">3</button><button data-len="4">4</button>
+      </div>
+      <button class="ghost" id="mkrest">Add rest</button>
+      <button class="ghost" id="mkundo">Undo</button>
+      <button class="ghost" id="mkclear">Clear</button>
+    </div>
+    <div class="fb-scroll"><div class="fb" id="fb" role="group" aria-label="Fretboard: tap a fret to add its note"></div></div>
+    <div class="mk-bar">
+      <button class="go rec" id="rec">● Record from guitar</button>
+      <label>Timing <select id="rectiming"><option value="played">As played, at the tempo above</option><option value="even">One beat per note</option></select></label>
+      <label><input type="checkbox" id="recclick"> Metronome click</label>
+      <span id="recstat" role="status"></span>
+    </div>
+  </div>
+  <div class="write">
     <div>
       <h2>Write your own</h2>
       <p>This is the melody the lane plays. Edit it and the lane follows.</p>
@@ -193,6 +239,7 @@ if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)addEve
       </ul>
       <p>The guitar's open strings are E2 A2 D3 G3 B3 E4.</p>
     </div>
+  </div>
   </div>
 </section>
 
@@ -248,7 +295,7 @@ const PRESETS=[
 
 /* ---------- settings ---------- */
 const KEY='melody-lane';
-const st=Object.assign({preset:'ode',bpm:90,mode:'play',any:true,hints:true,guide:false,loop:false,custom:'',scores:{}},(()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}})());
+const st=Object.assign({preset:'ode',bpm:90,mode:'play',any:true,hints:true,guide:false,loop:false,custom:'',scores:{},len:1,recTiming:'played',recClick:true},(()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}})());
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 const preset=()=>PRESETS.find(p=>p.id===st.preset)||PRESETS[0];
 /* older versions kept a single best score per melody: carry it into the high score lists */
@@ -346,6 +393,7 @@ const startMic=async()=>{
 };
 /** Turn the microphone off: stop its tracks so the browser's recording indicator goes away. */
 const stopMic=()=>{
+  if(rec.on){rec.on=false;recFlush()}
   if(src)try{src.disconnect()}catch(e){}
   if(stream)for(const t of stream.getTracks())t.stop();
   stream=null;an=null;src=null;
@@ -629,12 +677,13 @@ const buttons=()=>{
   $('go').textContent={idle:'Start playing',run:'Pause',paused:'Resume',done:'Play again'}[g.phase];
   $('restart').hidden=!(g.phase==='run'||g.phase==='paused');
   $('demo').textContent=g.demo&&g.phase==='run'?'Stop demo':'Watch demo';
-  $('tunebtn').hidden=g.phase==='run';$('tunebtn').textContent=stream?'Turn tuner off':'Turn tuner on';
-  for(const el of [$('preset'),$('slower'),$('faster'),$('text')])el.disabled=g.phase==='run';
+  $('tunebtn').hidden=g.phase==='run'||rec.on;$('tunebtn').textContent=stream?'Turn tuner off':'Turn tuner on';
+  for(const el of [$('preset'),$('slower'),$('faster'),$('text'),...document.querySelectorAll('.maker button')])el.disabled=g.phase==='run';
+  $('rec').textContent=rec.on?'■ Stop recording':'● Record from guitar';$('rec').classList.toggle('on',rec.on);
 };
 
 const begin=async demo=>{
-  if(demo)stopMic();
+  if(demo||rec.on)stopMic();
   else if(!(await startMic()))return;
   ac().resume();
   const p=preset();
@@ -731,13 +780,86 @@ addEventListener('keydown',e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&g.phase==='run')pause()});
 new ResizeObserver(()=>{resize();if(g.phase==='idle')prepare()}).observe(lane);
 
+/* ---------- melody maker ---------- */
+/** Append one token to the melody box; the box's own input handler switches to "Your own" and redraws the lane. */
+const addTok=tok=>{
+  const t=$('text'),v=t.value.replace(/\s+$/,'');
+  t.value=v+(v?' ':'')+tok;t.scrollTop=t.scrollHeight;
+  t.dispatchEvent(new Event('input'));
+};
+const lenTxt=b=>b===1?'':':'+String(b).replace(/^0\./,'.');
+const noteTok=(m,b)=>nm(m)+lenTxt(b);
+const litT={};
+const light=m=>{
+  const cells=document.querySelectorAll(`#fb [data-m="${m}"]`);
+  for(const c of cells)c.classList.add('lit');
+  clearTimeout(litT[m]);litT[m]=setTimeout(()=>{for(const c of cells)c.classList.remove('lit')},450);
+};
+{
+  let h='';
+  for(let s=5;s>=0;s--)for(let f=0;f<=12;f++){const m=OPEN[s]+f;
+    h+=`<button class="${f?'':'open'}${pc(m).includes('#')?' sh':''}" data-m="${m}" style="--sw:${(1+(5-s)*0.55).toFixed(2)}px" aria-label="${STR[s]} string, ${f?'fret '+f:'open'}, ${nm(m)}"><span>${nm(m)}</span></button>`}
+  for(let f=0;f<=12;f++)h+=`<div class="num" aria-hidden="true">${f||''}${[3,5,7,9].includes(f)?' •':f===12?' ••':''}</div>`;
+  $('fb').innerHTML=h;
+}
+$('fb').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=+b.dataset.m;pluck(m);light(m);addTok(noteTok(m,st.len))});
+const renderLen=()=>{for(const b of document.querySelectorAll('[data-len]'))b.setAttribute('aria-pressed',+b.dataset.len===st.len)};
+document.querySelector('.lens').addEventListener('click',e=>{const b=e.target.closest('[data-len]');if(!b)return;st.len=+b.dataset.len;save();renderLen()});
+$('mkrest').addEventListener('click',()=>addTok('-'+lenTxt(st.len)));
+$('mkundo').addEventListener('click',()=>{const t=$('text');t.value=t.value.replace(/\s*\S+\s*$/,'');t.dispatchEvent(new Event('input'))});
+$('mkclear').addEventListener('click',()=>{const t=$('text');if(t.value.trim()&&!confirm('Clear all the notes in the melody box?'))return;t.value='';t.dispatchEvent(new Event('input'))});
+$('rectiming').value=st.recTiming;$('rectiming').addEventListener('change',e=>{st.recTiming=e.target.value;save()});
+$('recclick').checked=st.recClick;$('recclick').addEventListener('change',e=>{st.recClick=e.target.checked;save()});
+renderLen();
+
+/* recording from the guitar: each new stable pitch, or a fresh pick of the same pitch, starts a note.
+   A note is written when the next one starts (or recording stops), so its length is known. */
+const rec={on:false,prev:null,nextTick:0,beat:0,lastTick:0};
+const qBeats=x=>Math.min(8,Math.max(0.5,Math.round(x*2)/2));
+const recWrite=(p,next)=>{
+  if(st.recTiming==='even'){addTok(nm(p.m));return}
+  const spb=60/st.bpm;
+  const held=qBeats((p.last-p.start)/spb);
+  if(next==null){addTok(noteTok(p.m,held));return}
+  /* note plus any rest add up to the time until the next note, so the rhythm stays on the grid */
+  const total=qBeats((next-p.start)/spb),restB=total-held;
+  if((next-p.last)/spb>=0.75&&restB>=0.5){addTok(noteTok(p.m,held));addTok('-'+lenTxt(restB))}
+  else addTok(noteTok(p.m,total));
+};
+const recFlush=()=>{if(rec.prev)recWrite(rec.prev,null);rec.prev=null;$('recstat').textContent=''};
+const recFrame=now=>{
+  const c=mic.cur;
+  if(!c||now-c.real>0.1||now-rec.lastTick<0.12)return;
+  const r=Math.round(c.m),p=rec.prev;
+  if(r<40||r>88)return;
+  if(p&&r===p.m&&!(mic.onset>p.start+0.12)){p.last=now;return}
+  if(mic.stable<3)return;
+  const start=now-mic.onset<0.25?mic.onset:now-0.08;
+  if(p)recWrite(p,start);
+  rec.prev={m:r,start,last:now};
+  light(r);$('recstat').textContent='Heard '+nm(r);
+};
+const recTick=now=>{
+  if(!rec.on||!st.recClick||st.recTiming!=='played')return;
+  const spb=60/st.bpm;
+  if(!rec.nextTick||now-rec.nextTick>1)rec.nextTick=now;
+  if(now>=rec.nextTick){tick(rec.beat%(preset().meter||4)===0);rec.beat++;rec.lastTick=now;rec.nextTick+=spb}
+};
+$('rec').addEventListener('click',async()=>{
+  if(rec.on){stopMic();say('Recording stopped');return}
+  if(!(await startMic()))return;
+  Object.assign(rec,{on:true,prev:null,nextTick:0,beat:0,lastTick:0});
+  $('recstat').textContent='Listening. Play one note at a time.';buttons();say('Recording');
+});
+
 /* ---------- main loop ---------- */
 let lastTs=0,lastDet=0;
 const frame=ts=>{
   requestAnimationFrame(frame);
   const now=ts/1000,dt=lastTs?Math.min(0.05,now-lastTs):0;lastTs=now;
   if(stream&&an&&now-lastDet>0.025){lastDet=now;listen(now);
-    $('hear').textContent=mic.cur&&now-mic.cur.real<0.15?nm(mic.cur.m):'–';showTuner(now)}
+    $('hear').textContent=mic.cur&&now-mic.cur.real<0.15?nm(mic.cur.m):'–';showTuner(now);if(rec.on)recFrame(now)}
+  recTick(now);
   if(g.phase==='run')step(dt,now);
   draw(now);
 };
