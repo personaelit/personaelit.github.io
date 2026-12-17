@@ -81,6 +81,15 @@ if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)addEve
 .tile.next span{display:block;color:#c4bfe6;font-size:15px}
 .lvl{height:6px;border-radius:9px;background:#ffffff1a;overflow:hidden;margin-top:6px}
 .lvl i{display:block;height:100%;width:0;background:var(--sky);transition:width .06s}
+.play{display:grid;gap:14px}
+.play .hud{margin-top:0}
+@media(min-width:1000px){.play{grid-template-columns:minmax(0,1fr) 250px;align-items:start}.play .hud{grid-template-columns:1fr}.play .tile.next{grid-column:auto}.play .hud{gap:8px}.play .tile{padding:6px 12px}.play .tile b{font-size:24px}.play .tile.next b{font-size:34px}}
+.tun{display:flex;align-items:baseline;gap:8px}
+#tcents{font-size:15px;font-weight:600;color:#c4bfe6;font-variant-numeric:tabular-nums}
+.meter{position:relative;height:12px;margin:8px 0 10px;border-radius:9px;background:linear-gradient(90deg,#ff6f9150,#ffc75a30 38%,#c6f54a55 45%,#c6f54a55 55%,#ffc75a30 62%,#ff6f9150)}
+.meter .mid{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:#eeebff88}
+#needle{position:absolute;left:50%;top:-4px;bottom:-4px;width:5px;margin-left:-2.5px;border-radius:3px;background:var(--cream);opacity:.3;transition:left .08s}
+.ghost.sm{min-height:36px;padding:0 12px;font-size:14px}
 .msg{margin:12px 0 0;padding:12px 14px;border-radius:10px;background:#ff6f9124;border:1px solid #ff6f9166;font-size:15px;color:var(--cream)}
 .results{margin-top:16px;padding:20px;border-radius:16px;background:#c6f54a14;border:1px solid #c6f54a55}
 .results h2{color:var(--lime)}
@@ -132,18 +141,23 @@ if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)addEve
       <label><input type="checkbox" id="loop"> Loop</label>
     </div>
 
+    <div class="play">
     <div class="stage">
       <canvas id="lane" role="img" aria-label="Scrolling note lane"></canvas>
     </div>
-    <p class="msg" id="micmsg" hidden></p>
 
     <div class="hud">
       <div class="tile next"><small>Next note</small><b id="next">–</b><span id="nexttab">&nbsp;</span></div>
       <div class="tile"><small>Hearing</small><b id="hear">–</b><div class="lvl"><i id="lvl"></i></div></div>
+      <div class="tile tuner"><small>Tuner</small><div class="tun"><b id="tnote">–</b><span id="tcents"></span></div>
+        <div class="meter" aria-hidden="true"><i class="mid"></i><i id="needle"></i></div>
+        <button class="ghost sm" id="tunebtn">Turn tuner on</button></div>
       <div class="tile"><small>Score</small><b id="score">0</b></div>
       <div class="tile"><small>Streak</small><b id="streak">0</b></div>
       <div class="tile"><small>Notes hit</small><b id="hits">0 / 0</b></div>
     </div>
+    </div>
+    <p class="msg" id="micmsg" hidden></p>
 
     <div class="results" id="results" hidden tabindex="-1"></div>
     <p class="sr" id="live" aria-live="polite"></p>
@@ -300,6 +314,7 @@ const startMic=async()=>{
     stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     an=c.createAnalyser();an.fftSize=2048;src=c.createMediaStreamSource(stream);src.connect(an);
     buf=new Float32Array(an.fftSize);
+    buttons();
     return true;
   }catch(e){
     stream=null;
@@ -315,6 +330,20 @@ const stopMic=()=>{
   stream=null;an=null;src=null;
   Object.assign(mic,{cur:null,stable:0,hist:[],silent:0,slow:0,onset:0,trace:[]});
   $('lvl').style.width='0';$('hear').textContent='–';
+  showTuner(0);buttons();
+};
+/* mini tuner: cents from the nearest note, lightly smoothed */
+let tc=0,tn=null;
+const showTuner=now=>{
+  const on=mic.cur&&now-mic.cur.real<0.15,nd=$('needle');
+  if(!on){tn=null;$('tnote').textContent='–';$('tcents').textContent='';nd.style.left='50%';nd.style.opacity=.3;return}
+  const m=mic.cur.m,r=Math.round(m),c=(m-r)*100;
+  tc=r===tn?tc*0.6+c*0.4:c;tn=r;
+  const a=Math.abs(tc);
+  $('tnote').textContent=nm(r);
+  $('tcents').textContent=a<5?'in tune':`${tc>0?'+':'−'}${Math.round(a)}¢ ${tc>0?'sharp':'flat'}`;
+  nd.style.left=Math.max(2,Math.min(98,50+tc))+'%';nd.style.opacity=1;
+  nd.style.background=a<5?'#c6f54a':a<15?'#ffc75a':'#ff6f91';
 };
 const listen=now=>{
   an.getFloatTimeDomainData(buf);
@@ -366,7 +395,7 @@ const prepare=()=>{
 };
 const fit=()=>{
   const rows=g.hi-g.lo+1;
-  const perRow=innerWidth<700?36:30;
+  const perRow=innerWidth<700?36:34;
   const h=Math.round(Math.max(260,Math.min(rows*perRow+24,innerHeight*0.66,640)));
   lane.style.height=h+'px';resize();
 };
@@ -529,8 +558,8 @@ const draw=now=>{
   if(g.end>g.lead){cx.fillStyle='#c6f54a';cx.fillRect(gut,H-3,(W-gut)*Math.max(0,Math.min(1,(T-g.lead)/(g.end-g.lead))),3)}
   /* overlays */
   let big='',sub='';
-  if(g.phase==='idle'){big='Ready';sub='Start turns the microphone on'}
-  else if(g.phase==='paused'){big='Paused';sub='Mic off. Resume turns it on'}
+  if(g.phase==='idle'){big='Ready';sub=stream?'Tuner on. Press Start to play':'Start turns the microphone on'}
+  else if(g.phase==='paused'){big='Paused';sub=stream?'Tuner on. Resume to play':'Mic off. Resume turns it on'}
   else if(g.phase==='run'&&g.notes.length){const left=Math.ceil((g.notes[0].t-T)/g.spb-1e-6);if(left>=1&&left<=4)big=String(left)}
   if(big){
     cx.fillStyle='#0e0c20b0';rr((W+gut)/2-130,H/2-58,260,sub?112:92,16);cx.fill();
@@ -559,6 +588,7 @@ const buttons=()=>{
   $('go').textContent={idle:'Start playing',run:'Pause',paused:'Resume',done:'Play again'}[g.phase];
   $('restart').hidden=!(g.phase==='run'||g.phase==='paused');
   $('demo').textContent=g.demo&&g.phase==='run'?'Stop demo':'Watch demo';
+  $('tunebtn').hidden=g.phase==='run';$('tunebtn').textContent=stream?'Turn tuner off':'Turn tuner on';
   for(const el of [$('preset'),$('slower'),$('faster'),$('text')])el.disabled=g.phase==='run';
 };
 
@@ -639,6 +669,7 @@ $('go').addEventListener('click',async()=>{
     else await begin(false);
   }finally{goBusy=false}
 });
+$('tunebtn').addEventListener('click',()=>{if(stream)stopMic();else startMic()});
 $('restart').addEventListener('click',()=>begin(g.demo));
 $('demo').addEventListener('click',()=>g.demo&&g.phase==='run'?stop():begin(true));
 addEventListener('keydown',e=>{
@@ -655,7 +686,7 @@ const frame=ts=>{
   requestAnimationFrame(frame);
   const now=ts/1000,dt=lastTs?Math.min(0.05,now-lastTs):0;lastTs=now;
   if(stream&&an&&now-lastDet>0.025){lastDet=now;listen(now);
-    $('hear').textContent=mic.cur&&now-mic.cur.real<0.15?nm(mic.cur.m):'–'}
+    $('hear').textContent=mic.cur&&now-mic.cur.real<0.15?nm(mic.cur.m):'–';showTuner(now)}
   if(g.phase==='run')step(dt,now);
   draw(now);
 };
