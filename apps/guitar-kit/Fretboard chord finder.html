@@ -241,7 +241,13 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.p!==undefined){const p=PRE[+d.p];st.root=p[1];st.q=p[2];st.v=0}
   else if(d.root!==undefined){st.root=+d.root;st.v=0}
-  else if(d.q!==undefined){st.q=d.q;st.v=0}
+  else if(d.q!==undefined){
+    /* keep the same shape (open, E shape, A shape) when the new type has it; its index can shift */
+    const kind=o=>o.name.split(',')[0];
+    const cur=voicings(st.root,st.q)[st.v];
+    st.q=d.q;
+    const i=cur?voicings(st.root,st.q).findIndex(o=>kind(o)===kind(cur)):-1;
+    st.v=i<0?0:i}
   else if(d.v!==undefined)st.v=+d.v;
   else if(d.mode!==undefined)st.mode=d.mode;
   else if(d.lab!==undefined)st.lab=d.lab;
