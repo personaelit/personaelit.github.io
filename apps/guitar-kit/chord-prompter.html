@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chord prompter</title>
+<meta name="description" content="Type a chord progression, then play it. The page listens to your guitar and, as each chord rings, shows the shape of the next one.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE practical, encouraging, a stage cue card
+   IDEA a teleprompter for your fretting hand: what you are playing, and big, what comes next
+   COLOUR rosewood stage band, cream text, nickel strings, a stage-light pink accent for "next" */
+:root{color-scheme:light dark;--bg:light-dark(#fbf8f4,#140d09);--ink:light-dark(#24160f,#f2e8dd);--mut:light-dark(#6d5a4d,#b8a593);--line:light-dark(#e7dcd0,#33241b);--card:light-dark(#fff,#1d140f);--wood:#2a1911;--wink:#f4ebe1;--nick:#b9bec4;--acc:#ff7eb6;--acc2:light-dark(#b8326f,#ff7eb6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.05;margin:0;font-weight:800}h2{font-size:clamp(24px,3.4vw,32px)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,32px)}
+button,.btn{font:600 16px Archivo,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid currentColor;background:transparent;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button:disabled{opacity:.45;cursor:default}
+[hidden]{display:none!important}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);border-color:var(--acc);color:#2a0a18}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}</style>
+<script>
+/* Mobile: keep the screen awake while this page is open (Screen Wake Lock API: iOS 16.4+, Chrome, Edge).
+   Browsers drop the lock when the tab is hidden, so it is requested again on return and on any tap. */
+(()=>{if(!('wakeLock' in navigator))return;let lock=null,busy=false;
+ const get=async()=>{if(lock||busy||document.visibilityState!=='visible')return;busy=true;
+  try{lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}catch(e){}busy=false};
+ document.addEventListener('visibilitychange',get);addEventListener('pointerdown',get,{passive:true});addEventListener('keydown',get);get()})();
+</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Guitar Kit">
+<meta name="theme-color" content="#2a1812">
+<style>
+.kit-home{position:fixed;z-index:1000;left:max(12px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:#2a1812;color:#f6ece0;border:1px solid #ffffff40;font:600 15px system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 16px #0006}
+.kit-home:focus-visible{outline:3px solid #2be0c0;outline-offset:2px}
+body.kit-app{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+</style>
+<script>
+/* Full screen from the Home Screen has no back button, so add a way back to the kit */
+if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)addEventListener('DOMContentLoaded',()=>{
+ document.body.classList.add('kit-app');const a=document.createElement('a');a.className='kit-home';a.href='./';a.textContent='‹ Guitar Kit';document.body.appendChild(a)});
+</script>
+</head>
+<body>
+
+<style>
+.stage{background:var(--wood);color:var(--wink);padding:20px 0 28px;background-image:repeating-linear-gradient(90deg,transparent 0 calc(100%/12 - 2px),#ffffff10 calc(100%/12 - 2px) calc(100%/12))}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 20px;margin-bottom:16px}
+.top h1{font-size:clamp(32px,5vw,48px)}.top p{margin:0;color:#d5c6b7;max-width:54ch}
+.cards{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.5fr);gap:clamp(12px,2.5vw,24px);align-items:stretch}
+.cue{border-radius:18px;padding:clamp(12px,2vw,20px);display:flex;flex-direction:column;gap:6px;position:relative;overflow:hidden}
+.cue .lab{font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#cbbcad}
+.cue .cn{font-weight:800;line-height:.95;letter-spacing:-.02em;overflow-wrap:anywhere}
+.cue .tab{font:600 17px/1 ui-monospace,Menlo,monospace;letter-spacing:.1em;color:#e8dccf}
+.now{background:#ffffff0d;border:1.5px solid #ffffff1f}
+.now .cn{font-size:clamp(40px,7vw,72px)}
+.now .dia{width:100%;max-width:150px;margin-top:auto}
+.now.flash{animation:flash .5s}
+@keyframes flash{0%{background:#ff7eb655}100%{background:#ffffff0d}}
+.next{background:#ff7eb614;border:2px solid var(--acc);box-shadow:0 0 0 6px #ff7eb614}
+.next .lab{color:var(--acc)}
+.next .row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;flex:1}
+.next .info{display:flex;flex-direction:column;gap:10px;flex:1 1 160px}
+.next .cn{font-size:clamp(64px,13vw,150px);color:#fff}
+.next .dia{width:min(100%,250px);flex:0 1 250px;margin-inline:auto}
+.next .mini{min-height:40px;font-size:15px;padding:0 14px;align-self:flex-start;color:#e8dccf;border-color:#ffffff40}
+.next.end .cn{font-size:clamp(40px,7vw,72px)}
+.meter{height:8px;border-radius:99px;background:#ffffff1a;overflow:hidden;margin-top:6px}
+.meter i{display:block;height:100%;width:0;background:var(--acc);border-radius:inherit;transition:width .09s linear}
+.then{font-size:15px;color:#cbbcad}.then b{color:var(--wink)}
+@media(max-width:620px){.cards{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}.now .tab,.now .lab small{display:none}.next .dia{flex-basis:200px}}
+.strip{list-style:none;margin:18px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.strip button{min-height:44px;min-width:52px;justify-content:center;font-size:18px;font-weight:700;border-color:#ffffff30;color:#e8dccf;padding:0 14px}
+.strip .cur button{background:var(--wink);color:var(--wood);border-color:var(--wink)}
+.strip .nxt button{border-color:var(--acc);color:var(--acc);border-width:2px}
+.strip .done button{opacity:.55}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+.hear{margin-left:auto;font-size:15px;color:#cbbcad;display:inline-flex;align-items:center;gap:8px;min-height:44px}
+.hear b{font-size:20px;color:var(--wink);padding:2px 12px;border-radius:99px;border:1.5px solid #ffffff30}
+.hear b.isnext{border-color:var(--acc);color:var(--acc)}
+.hear b.isnow{background:#ffffff1a}
+#status{flex-basis:100%;margin:2px 0 0;color:#e8dccf;min-height:1.5em;font-size:15px}
+#status b{color:var(--acc)}
+.live{animation:pulse 1.4s infinite}@keyframes pulse{50%{box-shadow:0 0 0 8px #ff7eb633}}
+.key{font-size:13px;color:#cbbcad;margin:10px 0 0}
+/* visualizer: note wheel with a clarity ring, and a trail of the last ten seconds */
+.viz{display:grid;grid-template-columns:200px minmax(0,1fr);gap:14px 24px;align-items:center;margin-top:18px;padding:14px 18px;border-radius:18px;background:#00000029;border:1.5px solid #ffffff14}
+#wheel{width:200px;height:200px;display:block}
+.vr{display:flex;flex-direction:column;gap:8px}
+.clar{display:flex;align-items:center;gap:16px;margin:0}
+.clar .pct{font-size:clamp(40px,6vw,58px);font-weight:800;line-height:1;min-width:2.6ch;font-variant-numeric:tabular-nums;color:#cbbcad;text-align:right}
+.clar .pct small{font-size:.4em;font-weight:700;margin-left:2px}
+.clar strong{display:block;font-size:19px;line-height:1.25}
+.clar span{display:block;color:#cbbcad;font-size:15px;min-height:1.55em}
+#trail{width:100%;height:96px;display:block}
+.vleg{font-size:13px;color:#cbbcad;margin:0}.vleg i{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin:0 3px 0 8px}
+@media(max-width:620px){.viz{grid-template-columns:128px minmax(0,1fr);padding:12px;gap:10px 14px}#wheel{width:128px;height:128px}.clar{flex-direction:column;align-items:flex-start;gap:4px}.clar .pct{text-align:left}#trail{height:70px}.vleg{display:none}}
+</style>
+<section class="stage">
+ <div class="wrap">
+  <div class="top"><h1>Chord prompter</h1><p>Type a progression and press Listen. While you play each chord, the shape of the next one is already on screen.</p></div>
+  <div class="cards">
+   <div class="cue now" id="nowCard">
+    <div class="lab">Now</div>
+    <div class="cn" id="nowName">–</div>
+    <div class="tab" id="nowTab"></div>
+    <svg class="dia" id="nowDia" viewBox="0 0 150 182" role="img" aria-label="Current chord shape"></svg>
+   </div>
+   <div class="cue next" id="nextCard" aria-live="polite">
+    <div class="lab">Next <span id="nextPos"></span></div>
+    <div class="row">
+     <div class="info">
+      <div class="cn" id="nextName">G</div>
+      <div class="tab" id="nextTab"></div>
+      <div class="then" id="then"></div>
+      <button class="mini" id="shape" type="button">Other shape</button>
+     </div>
+     <svg class="dia" id="nextDia" viewBox="0 0 150 182" role="img" aria-label="Next chord shape"></svg>
+    </div>
+    <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+   </div>
+  </div>
+  <div class="viz">
+   <canvas id="wheel" aria-hidden="true"></canvas>
+   <div class="vr">
+    <p class="clar"><span class="pct" id="clarPct">–</span><span><strong id="clarWord">Play a chord</strong><span id="clarHint">The ring shows how cleanly it rings.</span></span></p>
+    <canvas id="trail" aria-hidden="true"></canvas>
+    <p class="vleg">Last 10 seconds. Bar height is loudness, colour is clarity:<i style="background:hsl(172 70% 52%)"></i>clean<i style="background:hsl(42 85% 58%)"></i>muddy<i style="background:hsl(10 80% 58%)"></i>off. Pink lines are chord changes, ticks are strums.</p>
+   </div>
+  </div>
+  <ol class="strip" id="strip" aria-label="Progression. Pick a chord to jump to it."></ol>
+  <div class="ctl">
+   <button class="pri" id="listen" type="button">Listen</button>
+   <button id="back" type="button" aria-label="Back one chord">← Back</button>
+   <button id="fwd" type="button" aria-label="Forward one chord">Next →</button>
+   <button id="restart" type="button">Restart</button>
+   <button id="demo" type="button">Hear a demo</button>
+   <span class="hear" id="hear"></span>
+   <p id="status" role="status"></p>
+  </div>
+  <p class="key">Keys: → or Page Down moves on, ← or Page Up goes back, Home restarts. A Bluetooth page-turner pedal works too.</p>
+ </div>
+</section>
+
+<style>
+.edit{padding-block:32px 8px}
+.eg{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px 40px;margin-top:16px}
+@media(max-width:820px){.eg{grid-template-columns:minmax(0,1fr)}}
+label.big{display:block;font-weight:700;margin-bottom:6px}
+textarea{width:100%;min-height:120px;resize:vertical;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:700 22px/1.5 Archivo,sans-serif;padding:12px 16px}
+.hint{margin:6px 0 0;color:var(--mut);font-size:15px}
+.hint.warn{color:var(--acc2)}
+.row2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.row2 .lbl{color:var(--mut);font-size:15px;margin-right:4px}
+.pre{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.pre button{min-height:40px;font-size:15px;padding:0 14px;border-color:var(--line)}
+.pre button small{color:var(--mut);font-weight:500}
+fieldset{border:0;margin:0 0 18px;padding:0}
+legend{font-weight:700;margin-bottom:6px;padding:0}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer}
+.opt input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--acc2);flex:none}
+.opt span{display:block;color:var(--mut);font-size:15px}
+.opt strong{color:var(--ink)}
+</style>
+<section class="edit wrap">
+ <h2>Your progression</h2>
+ <div class="eg">
+  <div>
+   <label class="big" for="prog">Chords, in order</label>
+   <textarea id="prog" spellcheck="false" autocapitalize="characters" autocomplete="off">G D Em C</textarea>
+   <p class="hint" id="parseNote"></p>
+   <div class="row2"><span class="lbl">Transpose</span><button id="tdn" type="button" aria-label="Transpose down a semitone">− ½</button><button id="tup" type="button" aria-label="Transpose up a semitone">+ ½</button></div>
+   <p class="lbl" style="margin:16px 0 0;color:var(--mut);font-size:15px">Or start from a classic</p>
+   <div class="pre" id="presets"></div>
+  </div>
+  <div>
+   <fieldset>
+    <legend>Move on when</legend>
+    <label class="opt"><input type="radio" name="mode" value="chord" checked><div><strong>I change chords</strong><span>It listens for the next chord's notes and moves on once it hears them ring. Strum as much as you like on each chord.</span></div></label>
+    <label class="opt"><input type="radio" name="mode" value="strum"><div><strong>I strike a strum</strong><span>Every strum moves one step. Good for one strum per chord, or when you repeat a chord in a row.</span></div></label>
+   </fieldset>
+   <label class="opt"><input type="checkbox" id="loop" checked><div><strong>Loop</strong><span>Go back to the first chord after the last one.</span></div></label>
+  </div>
+ </div>
+</section>
+
+<style>
+.set{padding-block:24px 40px;border-top:1.5px solid var(--line);margin-top:28px}
+.sg{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px 32px;margin-top:16px}
+.sg label{display:block;font-weight:600}
+.sg output{float:right;color:var(--acc2);font-weight:700}
+.sg input{width:100%;accent-color:var(--acc2);height:44px}
+.sg p{margin:0;color:var(--mut);font-size:15px}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px 32px;margin-top:28px}
+.how p{margin:0;max-width:62ch}
+</style>
+<section class="set wrap">
+ <h2>Fine tuning</h2>
+ <div class="sg">
+  <div><label for="gate">Noise gate <output id="gateO"></output></label><input id="gate" type="range" min="-70" max="-20" step="1" value="-50"><p>Raise it if room noise moves things along. Lower it for quiet playing.</p></div>
+  <div><label for="hold">Hold before moving on <output id="holdO"></output></label><input id="hold" type="range" min="90" max="900" step="30" value="270"><p>How long the next chord must ring before it counts. Shorter feels snappier, longer avoids false moves.</p></div>
+  <div><label for="a4">Tuning reference A <output id="a4O"></output></label><input id="a4" type="range" min="430" max="450" step="1" value="440"><p>Match this if your guitar is tuned a little sharp or flat overall.</p></div>
+ </div>
+ <div class="how">
+  <p><strong>Writing chords.</strong> Separate chords with spaces, commas or bar lines. It reads major, m, 7, maj7, m7, sus2, sus4, dim and 5, and treats richer chords by their core (9 as 7, add9 as major, m7b5 as dim). Slash chords like D/F# show the plain D shape. Use % to repeat the chord before.</p>
+  <p><strong>What it hears.</strong> It measures how loud each of the 12 notes is and compares that with the chord you are on and the one coming up. It only ever looks for the next chord (or the one after, if you skip ahead), so it can be quicker and steadier than a general chord detector. With a capo, write the chords as they sound.</p>
+ </div>
+</section>
+
+<script>
+{
+/* ---- music core (shared approach with Chord catcher) ---- */
+const NOTES=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+const QI={'':[0,4,7],m:[0,3,7],'7':[0,4,7,10],maj7:[0,4,7,11],m7:[0,3,7,10],sus2:[0,2,7],sus4:[0,5,7],dim:[0,3,6],'5':[0,7]};
+const QP={'':1,m:1,'7':.97,maj7:.96,m7:.96,sus2:.93,sus4:.93,dim:.9,'5':.9};
+const TUNE=[40,45,50,55,59,64],OPC=TUNE.map(m=>m%12),X=-1;
+const OPENV={'0|':[X,3,2,0,1,0],'9|':[X,0,2,2,2,0],'7|':[3,2,0,0,0,3],'4|':[0,2,2,1,0,0],'2|':[X,X,0,2,3,2],
+'9|m':[X,0,2,2,1,0],'4|m':[0,2,2,0,0,0],'2|m':[X,X,0,2,3,1],
+'0|7':[X,3,2,3,1,0],'9|7':[X,0,2,0,2,0],'7|7':[3,2,0,0,0,1],'4|7':[0,2,0,1,0,0],'2|7':[X,X,0,2,1,2],'11|7':[X,2,1,2,0,2],
+'0|maj7':[X,3,2,0,0,0],'9|maj7':[X,0,2,1,2,0],'7|maj7':[3,2,0,0,0,2],'4|maj7':[0,2,1,1,0,0],'2|maj7':[X,X,0,2,2,2],'5|maj7':[X,X,3,2,1,0],
+'9|m7':[X,0,2,0,1,0],'4|m7':[0,2,0,0,0,0],'2|m7':[X,X,0,2,1,1],
+'9|sus2':[X,0,2,2,0,0],'2|sus2':[X,X,0,2,3,0],'0|sus2':[X,3,0,0,1,3],'4|sus4':[0,2,2,2,0,0],'9|sus4':[X,0,2,2,3,0],'2|sus4':[X,X,0,2,3,3],'0|sus4':[X,3,3,0,1,1],'7|sus4':[3,3,0,0,1,3],
+'4|5':[0,2,2,X,X,X],'9|5':[X,0,2,2,X,X],'2|5':[X,X,0,2,3,X]};
+/* movable shapes: [open-string root pitch class, label, frets] */
+const MOV={'':[[4,'E shape',[0,2,2,1,0,0]],[9,'A shape',[X,0,2,2,2,0]]],m:[[4,'E shape',[0,2,2,0,0,0]],[9,'A shape',[X,0,2,2,1,0]]],
+'7':[[4,'E shape',[0,2,0,1,0,0]],[9,'A shape',[X,0,2,0,2,0]]],maj7:[[4,'E shape',[0,X,1,1,0,X]],[9,'A shape',[X,0,2,1,2,0]]],
+m7:[[4,'E shape',[0,2,0,0,0,0]],[9,'A shape',[X,0,2,0,1,0]]],sus2:[[9,'A shape',[X,0,2,2,0,0]],[2,'D shape',[X,X,0,2,3,0]]],
+sus4:[[4,'E shape',[0,2,2,2,0,0]],[9,'A shape',[X,0,2,2,3,0]]],dim:[[9,'A shape',[X,0,1,2,1,X]],[2,'D shape',[X,X,0,1,0,1]]],
+'5':[[4,'E shape',[0,2,2,X,X,X]],[9,'A shape',[X,0,2,2,X,X]]]};
+/** Every way this kit offers to play a chord, open first, then by height on the neck */
+function voicings(root,q){const out=[],add=(name,f)=>{const k=f.join();if(!out.some(o=>o.f.join()===k))out.push({name,f})};
+ if(OPENV[root+'|'+q])add('Open',OPENV[root+'|'+q]);
+ (MOV[q]||[]).map(([r,n,sh])=>{const o=(root-r+12)%12;return[o,n,sh.map(v=>v<0?X:v+o)]}).sort((a,b)=>a[0]-b[0])
+  .forEach(([o,n,f])=>add(o?`${n}, fret ${o}`:n,f));
+ return out}
+const tabOf=f=>{const big=f.some(x=>x>9);return f.map(x=>x<0?'x':x).join(big?' ':'')};
+
+/* chord names: root, accidental, suffix, optional slash bass */
+const SUF=[[/^(|M|maj|major|6|add9|add2|add4|6\/9|69|aug|\+|M6)$/,''],[/^(m|mi|min|minor|-|m6|madd9|madd2|mmaj7|mM7|m\(maj7\)|mb6)$/,'m'],
+ [/^(7|9|11|13|dom|dom7|7b9|7#9|7b5|7#5|9#11|13b9|7alt|aug7|\+7)$/,'7'],[/^(maj7|M7|Δ|Δ7|ma7|j7|maj9|M9|maj11|maj13)$/,'maj7'],
+ [/^(m7|mi7|min7|-7|m9|m11|m13|min9)$/,'m7'],[/^(sus2|2|7sus2)$/,'sus2'],[/^(sus|sus4|4|7sus4|7sus|9sus4|9sus)$/,'sus4'],
+ [/^(dim|dim7|°|°7|o|o7|m7b5|m7-5|ø|ø7|mb5)$/,'dim'],[/^(5)$/,'5']];
+const pcOf=(l,a)=>(({C:0,D:2,E:4,F:5,G:7,A:9,B:11})[l]+(a==='#'||a==='♯'?1:a==='b'||a==='♭'?-1:0)+12)%12;
+/** Parse one token such as "F#m7" or "D/F#" into a step, or null */
+function parseChord(tok){const t=tok.charAt(0).toUpperCase()+tok.slice(1);
+ const m=/^([A-G])([#b♯♭]?)([^/]*)(?:\/([A-G])([#b♯♭]?))?$/.exec(t);if(!m)return null;
+ const s=SUF.find(([re])=>re.test(m[3]));if(!s)return null;
+ const root=pcOf(m[1],m[2]),q=s[1];return{name:t,root,q,key:root+'|'+q,bass:m[4]?pcOf(m[4],m[5]):null}}
+function parseProg(text){const steps=[],bad=[];
+ for(const tok of text.split(/[\s|,;]+/)){if(!tok||/^[-–—→>:.]+$/.test(tok))continue;
+  if(tok==='%'){if(steps.length)steps.push({...steps[steps.length-1]});continue}
+  const c=parseChord(tok);if(c)steps.push(c);else bad.push(tok)}
+ return{steps,bad}}
+function transposeText(text,d){return text.replace(/[^\s|,;]+/g,tok=>{const c=parseChord(tok);if(!c)return tok;
+ const m=/^([A-G][#b♯♭]?)([^/]*)(?:\/([A-G][#b♯♭]?))?$/.exec(c.name);
+ return NOTES[(c.root+d+12)%12]+m[2]+(c.bass!=null?'/'+NOTES[(c.bass+d+12)%12]:'')})}
+
+/* listening (same front end as Chord catcher) */
+function makeFFT(n){const lv=Math.log2(n),rev=new Uint32Array(n);for(let i=0;i<n;i++){let r=0,x=i;for(let j=0;j<lv;j++){r=(r<<1)|(x&1);x>>=1}rev[i]=r}
+ const co=new Float64Array(n/2),si=new Float64Array(n/2);for(let i=0;i<n/2;i++){co[i]=Math.cos(2*Math.PI*i/n);si[i]=Math.sin(2*Math.PI*i/n)}
+ const win=new Float32Array(n);for(let i=0;i<n;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/(n-1));
+ const re=new Float64Array(n),im=new Float64Array(n),mag=new Float32Array(n/2);
+ return x=>{for(let i=0;i<n;i++){re[rev[i]]=(x[i]||0)*win[i];im[rev[i]]=0}
+  for(let size=2;size<=n;size<<=1){const h=size>>1,st=n/size;for(let i=0;i<n;i+=size){for(let j=0,k=0;j<h;j++,k+=st){const a=i+j,b=a+h,tr=re[b]*co[k]+im[b]*si[k],ti=im[b]*co[k]-re[b]*si[k];re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti}}}
+  for(let i=0;i<n/2;i++)mag[i]=Math.hypot(re[i],im[i]);return mag}}
+function analyzeFrame(x,sr,fft,a4){let e=0;for(let i=0;i<x.length;i++)e+=x[i]*x[i];const rms=Math.sqrt(e/x.length);
+ const mag=fft(x),df=sr/x.length,lo=Math.max(2,Math.ceil(70/df)),hi=Math.min(mag.length-2,Math.floor(1400/df));
+ let mx=0;for(let i=lo;i<=hi;i++)if(mag[i]>mx)mx=mag[i];
+ const c=new Float32Array(12),b=new Float32Array(12);if(!mx)return{rms,c:null,b};
+ const pk=[];for(let i=lo;i<=hi;i++){const m=mag[i];if(m<mx*.05||m<mag[i-1]||m<=mag[i+1])continue;const a=mag[i-1],z=mag[i+1],d=a-2*m+z,p=d?.5*(a-z)/d:0;pk.push({f:(i+p)*df,m})}
+ let tot=0,bass=null;
+ for(const q of pk){let w=Math.sqrt(q.m/mx);
+  for(const r of pk){if(r.f>=q.f||r.m<q.m*.3)continue;const h=q.f/r.f;if([3,5,6].some(k=>Math.abs(h-k)<k*.02)){w*=.35;break}}
+  const midi=12*Math.log2(q.f/a4)+69,rn=Math.round(midi),dv=Math.abs(midi-rn);if(dv>.42)continue;
+  const pc=((rn%12)+12)%12;w*=(1-dv)*(q.f<350?1:Math.sqrt(350/q.f));c[pc]+=w;tot+=w;
+  if(!bass&&q.f<300&&q.m>mx*.15)bass=pc+1}
+ if(bass)b[bass-1]=1;return{rms,c:tot?c:null,b}}
+/** How well the smoothed note strengths s fit a chord (about 0..1), with a small nudge for a matching bass */
+function fit(s,sb,root,q){let n=0;for(const v of s)n+=v*v;n=Math.sqrt(n)||1;const iv=QI[q];let d=0;for(const i of iv)d+=s[(root+i)%12];
+ let bp=-1,bm=.25;for(let i=0;i<12;i++)if(sb[i]>bm){bm=sb[i];bp=i}
+ return d/(n*Math.sqrt(iv.length))+(bp===root?.04:0)}
+function identify(s,sb){let best={score:-1};for(let r=0;r<12;r++)for(const q in QI){const sc=fit(s,sb,r,q)*QP[q];if(sc>best.score)best={root:r,q,score:sc,name:NOTES[r]+q}}return best}
+
+/** What a chord shape should look like to these ears: strum it in a quiet synth and measure it once.
+ * Comparing against this keeps each string's natural overtones from counting as wrong notes. */
+const REF={};
+function refChroma(fr){const k=fr.join();if(REF[k])return REF[k];
+ const sr=44100,N=16384,out=new Float32Array(N*2),acc=new Float32Array(12);
+ for(let pass=0;pass<3;pass++){out.fill(0);fr.forEach((f,i)=>{if(f>=0)pluck(out,sr,Math.floor(sr*.014*i),440*2**((TUNE[i]+f-69)/12),.16,out.length)});
+  const c=analyzeFrame(out.subarray(N/2,N/2+N),sr,REF.fft||(REF.fft=makeFFT(N)),440).c;if(c){const m=Math.max(...c);for(let i=0;i<12;i++)acc[i]+=c[i]/m}}
+ const m=Math.max(...acc)||1;return REF[k]=acc.map(v=>v/m)}
+/** How cleanly a chord shape is sounding, from the smoothed note strengths s (0 muddy to 1 clean),
+ * with the loudest note that does not belong and any chord notes that cannot be heard (a muted or deadened string). */
+function clarityOf(s,root,q,fr){const T=QI[q].map(i=>(root+i)%12),ref=refChroma(fr);
+ let dot=0,ns=0,nr=0,peak=0;for(let i=0;i<12;i++){dot+=s[i]*ref[i];ns+=s[i]*s[i];nr+=ref[i]*ref[i];peak=Math.max(peak,s[i])}
+ if(!peak)return null;const cos=dot/Math.sqrt(ns*nr||1);
+ let stray=-1,sv=.3;for(let i=0;i<12;i++){const e=s[i]/peak-ref[i];if(!T.includes(i)&&e>sv){sv=e;stray=i}}
+ const miss=T.filter(t=>ref[t]>.2&&s[t]/peak<.3*ref[t]);
+ /* a note you can name as wrong or missing always costs something, so the score never says clean while the hint says otherwise */
+ const v=Math.max(0,Math.min(1,(cos-CLAR_FLOOR)/(.97-CLAR_FLOOR)))*(stray>=0?.78:1)*(1-.22*miss.length);
+ return{v,cos,stray,miss}}
+const CLAR_FLOOR=.7;
+
+/* demo strums */
+function pluck(out,sr,start,f,amp,len){const P=Math.max(2,Math.round(sr/f)),b=new Float32Array(P);let p=0;for(let i=0;i<P;i++){const r=Math.random()*2-1;b[i]=.6*r+.4*p;p=r}
+ let idx=0;const L=Math.min(out.length-start,len),fade=Math.floor(sr*.02);
+ for(let n=0;n<L;n++){const v=b[idx],nx=b[(idx+1)%P];b[idx]=.996*.5*(v+nx);out[start+n]+=v*amp*(n>L-fade?(L-n)/fade:1);idx=(idx+1)%P}}
+
+/* ---- page ---- */
+const $=id=>document.getElementById(id);
+const S={text:'G D Em C',mode:'chord',loop:true,gate:-50,hold:270,a4:440,min:.7,vo:{}};
+try{Object.assign(S,JSON.parse(localStorage.getItem('chordprompter')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('chordprompter',JSON.stringify(S))}catch(e){}};
+const PRESETS=[['Pop','I V vi IV','G D Em C'],['Doo-wop','I vi IV V','C Am F G'],['Andalusian','i bVII bVI V','Am G F E'],['Minor rock','i bVI bIII bVII','Em C G D'],
+ ['12-bar blues','in A','A7 A7 A7 A7 D7 D7 A7 A7 E7 D7 A7 E7'],['ii V I','jazz','Dm7 G7 Cmaj7 %'],['Canon','in D','D A Bm F#m G D G A'],['Folk','I IV I V','G C G D']];
+let steps=[],idx=-1,eng=null,acc={},lastNext=-1;
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const shapeOf=st=>{const vs=voicings(st.root,st.q);return vs.length?vs[(S.vo[st.key]||0)%vs.length]:null};
+
+/** Next step after i. In chord mode it skips repeats of the same chord, since a held chord cannot be heard to "change" into itself */
+function after(i){const n=steps.length;if(!n)return -1;
+ if(S.mode==='strum'){let j=i+1;if(j>=n){if(!S.loop)return -1;j=0}return j}
+ const cur=i>=0?steps[i].key:null;
+ for(let t=1;t<=n;t++){let j=i+t;if(j>=n){if(!S.loop||i<0)return -1;j-=n}if(steps[j].key!==cur)return j}
+ return -1}
+
+function dia(svg,fr,root,col){if(!fr){svg.innerHTML='';return}
+ const used=fr.filter(f=>f>0),mx=Math.max(0,...used),base=mx<=4?1:Math.min(...used);
+ const Xs=i=>22+i*19.5,Y=j=>40+j*27;let h='';
+ for(let j=0;j<=5;j++)h+=`<line x1="${Xs(0)}" x2="${Xs(5)}" y1="${Y(j)}" y2="${Y(j)}" stroke="#cbbcad" stroke-width="${j===0&&base===1?6:1.5}"/>`;
+ for(let i=0;i<6;i++)h+=`<line x1="${Xs(i)}" x2="${Xs(i)}" y1="${Y(0)}" y2="${Y(5)}" stroke="#d9dde1" stroke-width="${1+(5-i)*.3}"/>`;
+ fr.forEach((f,i)=>{const isR=f>=0&&(OPC[i]+f)%12===root;
+  if(f<0)h+=`<text x="${Xs(i)}" y="30" fill="#cbbcad" font-size="17" font-family="system-ui" text-anchor="middle">×</text>`;
+  else if(f===0)h+=`<circle cx="${Xs(i)}" cy="24" r="6" fill="${isR?col:'none'}" stroke="${isR?col:'#cbbcad'}" stroke-width="2"/>`;
+  else h+=`<circle cx="${Xs(i)}" cy="${Y(f-base)+13.5}" r="8.6" fill="${col}"${isR?' stroke="#fff" stroke-width="2.6"':''}/>`});
+ if(base>1)h+=`<text x="${Xs(5)+11}" y="${Y(0)+19}" fill="#e8dccf" font-size="14" font-family="system-ui">${base}fr</text>`;
+ svg.innerHTML=h}
+
+function render(){const nI=after(idx),cur=steps[idx],nx=steps[nI];
+ /* now */
+ $('nowName').textContent=cur?cur.name:'Ready';
+ const cs=cur&&shapeOf(cur);dia($('nowDia'),cs&&cs.f,cur&&cur.root,'#f4ebe1');$('nowTab').textContent=cs?tabOf(cs.f):'';
+ /* next */
+ const ns=nx&&shapeOf(nx);
+ $('nextCard').classList.toggle('end',!nx);
+ $('nextName').textContent=nx?nx.name:steps.length?'The end':'No chords';
+ $('nextPos').textContent=nx?`· ${nI+1} of ${steps.length}`:'';
+ dia($('nextDia'),ns&&ns.f,nx&&nx.root,'#ff7eb6');
+ $('nextTab').textContent=ns?`${tabOf(ns.f)}  ${ns.name}`:'';
+ const vs=nx?voicings(nx.root,nx.q):[];$('shape').hidden=vs.length<2;
+ const tI=nI>=0?after(nI):-1;$('then').innerHTML=nx&&tI>=0&&tI!==idx?`then <b>${esc(steps[tI].name)}</b>`:nx&&tI===idx&&tI>=0?`then back to <b>${esc(steps[tI].name)}</b>`:'';
+ $('nextDia').setAttribute('aria-label',ns?`Next chord ${nx.name}, ${ns.name}: ${tabOf(ns.f)}`:'No next chord');
+ $('nowDia').setAttribute('aria-label',cs?`Current chord ${cur.name}: ${tabOf(cs.f)}`:'Nothing played yet');
+ /* strip */
+ $('strip').innerHTML=steps.map((s,i)=>`<li class="${i===idx?'cur':i===nI?'nxt':idx>=0&&i<idx?'done':''}"><button type="button" data-i="${i}" aria-label="Jump to ${esc(s.name)}, chord ${i+1}"${i===idx?' aria-current="step"':''}>${esc(s.name)}</button></li>`).join('');
+ $('back').disabled=idx<0;$('fwd').disabled=nI<0;
+ if(nI!==lastNext){acc={};lastNext=nI}
+ $('meter').style.width='0'}
+
+function go(j,how){if(j<-1||j>=steps.length)return;idx=j;acc={};render();if(eng&&j>=0)V.marks.push({t:performance.now(),name:steps[j].name});
+ if(how==='heard'){const c=$('nowCard');c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash')}}
+
+function load(text,keepPlace){S.text=text;const p=parseProg(text);steps=p.steps;
+ const note=$('parseNote');note.classList.toggle('warn',!!p.bad.length);
+ note.textContent=(steps.length?`${steps.length} chord${steps.length>1?'s':''}.`:'No chords yet.')+(p.bad.length?` Skipped what it could not read: ${p.bad.slice(0,6).join(', ')}${p.bad.length>6?'…':''}`:'');
+ if(!keepPlace||idx>=steps.length)idx=-1;save();render()}
+
+function status(h){$('status').innerHTML=h}
+
+/* ---- the listening engine: mic or demo both feed the same analysers ---- */
+const HOP=90;
+async function start(kind){
+ /* iOS Safari: the AudioContext must be created and resumed inside the tap, before any await */
+ const ctx=new (window.AudioContext||window.webkitAudioContext)();const resumed=ctx.resume();
+ let src,stream=null;
+ if(kind==='mic'){try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+  catch(e){ctx.close();status('<b>The microphone is blocked here.</b> Allow it in the browser, or use the arrow keys and buttons to step through by hand.');return}
+  try{await resumed}catch(e){}src=ctx.createMediaStreamSource(stream)}
+ else{try{await resumed}catch(e){}src=demoSource(ctx);if(!src){ctx.close();return}}
+ const an=ctx.createAnalyser();an.fftSize=16384;src.connect(an);
+ const an2=ctx.createAnalyser();an2.fftSize=1024;src.connect(an2);
+ if(kind==='demo')src.connect(ctx.destination);
+ if(ctx.state!=='running')ctx.resume().catch(()=>{});
+ const buf=new Float32Array(an.fftSize),fbuf=new Float32Array(an2.fftSize),fft=makeFFT(an.fftSize);
+ const s=new Float32Array(12),sb=new Float32Array(12),hist=[];let lastOn=0;
+ eng={kind,ctx,stream,src,timers:[
+  setInterval(()=>{an.getFloatTimeDomainData(buf);chordTick(analyzeFrame(buf,ctx.sampleRate,fft,S.a4),s,sb)},HOP),
+  setInterval(()=>{an2.getFloatTimeDomainData(fbuf);let e=0;for(const v of fbuf)e+=v*v;const db=10*Math.log10(e/fbuf.length+1e-12);
+   const floor=hist.length>=4?Math.min(...hist.slice(0,-1)):db;hist.push(db);if(hist.length>8)hist.shift();
+   const now=performance.now();if(db>S.gate+4&&db-floor>=7&&now-lastOn>220){lastOn=now;V.ons.push(now);if(S.mode==='strum'){const j=after(idx);if(j>=0)go(j,'heard')}}},20)]};
+ const b=kind==='mic'?$('listen'):$('demo');b.textContent='Stop';b.classList.add('live');
+ (kind==='mic'?$('demo'):$('listen')).disabled=true;
+ status(kind==='mic'?(S.mode==='strum'?'Listening. Each strum moves one chord along.':`Listening. Play <b>${esc(steps[after(idx)]?.name||'')}</b> to begin.`):'Playing the demo through the same ears your guitar gets.')}
+
+function stop(msg){if(!eng)return;const e=eng;eng=null;e.timers.forEach(clearInterval);if(e.stream)e.stream.getTracks().forEach(t=>t.stop());
+ try{e.src.stop&&e.src.stop()}catch(x){}e.ctx.close();
+ for(const b of [$('listen'),$('demo')]){b.classList.remove('live');b.disabled=false}
+ V.quiet=true;V.clar=null;V.stopT=performance.now();readout(null);
+ $('listen').textContent='Listen';$('demo').textContent='Hear a demo';$('hear').innerHTML='';$('meter').style.width='0';
+ status(msg||'Stopped.')}
+
+function chordTick(fr,s,sb){const db=20*Math.log10(fr.rms+1e-9);
+ const now=performance.now();V.loud=Math.max(0,Math.min(1,(db-S.gate)/30));prune(now);
+ if(db<S.gate||!fr.c){for(let i=0;i<12;i++){s[i]*=.6;sb[i]*=.6}acc={};V.s.set(s);V.quiet=true;V.clar=null;V.hist.push({t:now,db,v:null});readout(null);$('meter').style.width='0';$('hear').innerHTML='Waiting for sound';return}
+ let m=0;for(const v of fr.c)m=Math.max(m,v);
+ for(let i=0;i<12;i++){s[i]=.55*s[i]+.45*fr.c[i]/m;sb[i]=.7*sb[i]+.3*fr.b[i]}
+ const g=identify(s,sb),cur=steps[idx],n1=after(idx),nx=steps[n1];
+ if(g.score>=S.min){const cls=nx&&g.root===nx.root&&g.q===nx.q?'isnext':cur&&g.root===cur.root&&g.q===cur.q?'isnow':'';$('hear').innerHTML=`Hearing <b class="${cls}">${esc(g.name)}</b>`}
+ else $('hear').innerHTML='Hearing <b>?</b>';
+ /* clarity is judged against the chord you are most likely playing: the current one, or the next if you have already moved */
+ const tI=S.mode==='chord'&&cur&&nx?(fit(s,sb,nx.root,nx.q)>fit(s,sb,cur.root,cur.q)?n1:idx):cur?idx:n1;
+ const tg=steps[tI],sh=tg&&shapeOf(tg),k=sh?clarityOf(s,tg.root,tg.q,sh.f):null;
+ V.s.set(s);V.quiet=false;V.tI=tI;V.clar=k?(V.clar==null||V.tKey!==tg.key?k.v:.6*V.clar+.4*k.v):null;V.tKey=tg&&tg.key;
+ V.hist.push({t:now,db,v:V.clar});readout(k,tg);
+ if(S.mode!=='chord'||!nx)return;
+ /* candidates: the next chord, and the one after it in case one was skipped (that needs a longer hold) */
+ const cands=[[n1,1]],n2=after(n1);
+ if(n2>=0&&steps[n2].key!==nx.key&&!(cur&&steps[n2].key===cur.key))cands.push([n2,1.8]);
+ const sc=i=>i<0?0:fit(s,sb,steps[i].root,steps[i].q),sCur=sc(idx),v=cands.map(([j])=>sc(j));
+ for(let k=0;k<cands.length;k++){const[j,mul]=cands[k],rival=Math.max(sCur,...v.filter((_,o)=>o!==k));
+  acc[j]=v[k]>=S.min&&v[k]>=rival+.02?(acc[j]||0)+HOP:0;
+  if(acc[j]>=S.hold*mul){go(j,'heard');return}}
+ $('meter').style.width=Math.min(100,(acc[n1]||0)/S.hold*100)+'%'}
+
+/** Synthesize the progression with the shapes on screen, two strums a chord (one in strum mode) */
+function demoSource(ctx){if(!steps.length){status('Type some chords first.');return null}
+ const sr=ctx.sampleRate,secs=1.8,per=S.mode==='strum'?1:2,list=steps.slice(0,12);
+ const out=new Float32Array(Math.ceil(sr*(list.length*secs+.8)));
+ list.forEach((st,k)=>{const sh=shapeOf(st);if(!sh)return;for(let p=0;p<per;p++){const t0=Math.floor(sr*(.4+k*secs+p*secs/per));
+  sh.f.forEach((f,i)=>{if(f<0)return;pluck(out,sr,t0+Math.floor(sr*.014*i),440*2**((TUNE[i]+f-69)/12),.16,Math.floor(sr*secs/per))})}});
+ const ab=ctx.createBuffer(1,out.length,sr);ab.getChannelData(0).set(out);
+ const src=ctx.createBufferSource();src.buffer=ab;src.onended=()=>{if(eng&&eng.src===src)stop('Demo finished. Press Listen and play it yourself.')};
+ idx=-1;render();src.start();return src}
+
+/* ---- visualizer ---- */
+const V={s:new Float32Array(12),show:new Float32Array(12),quiet:true,clar:null,shown:0,loud:0,tI:-1,tKey:null,hist:[],marks:[],ons:[],stopT:performance.now()};
+const FIFTHS=[0,7,2,9,4,11,6,1,8,3,10,5];
+/** Clarity colour: rust when off, amber when muddy, abalone teal when clean */
+const clarCol=(v,a=1)=>{const h=v<.5?10+64*v:42+260*(v-.5);return`hsl(${h} ${v<.5?80:72}% ${v<.5?58:54}% / ${a})`};
+function prune(now){for(const k of ['hist','marks','ons'])while(V[k].length&&(V[k][0].t??V[k][0])<now-11000)V[k].shift()}
+function readout(k,tg){const P=$('clarPct');
+ if(!k||!tg){P.textContent='–';P.style.color='';$('clarWord').textContent=eng?'Waiting for a chord':'Play a chord';$('clarHint').textContent='The ring shows how cleanly it rings.';return}
+ const v=V.clar,n=tg.name;P.innerHTML=Math.round(v*100)+'<small>%</small>';P.style.color=clarCol(v);
+ $('clarWord').textContent=v>=.85?`${n} rings clean`:v>=.6?`${n}, mostly clean`:v>=.3?`${n}, a bit muddy`:`Doesn't sound like ${n} yet`;
+ $('clarHint').textContent=k.stray>=0?`Extra ${NOTES[k.stray]} in there. A string on the wrong fret, or one that should be muted?`
+  :k.miss.length?`Can't hear ${k.miss.map(i=>NOTES[i]).join(' or ')}. A muted or deadened string?`:v>=.6?'Every note of the shape is coming through.':v>=.3?'Some notes are fuzzy. Press a little harder and check for buzzing or muted strings.':'Check the shape against the diagram.'}
+function fitCanvas(c){const r=c.getBoundingClientRect(),d=devicePixelRatio||1,w=Math.round(r.width*d),h=Math.round(r.height*d);if(c.width!==w||c.height!==h){c.width=w;c.height=h}const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,r.width,r.height);return[x,r.width,r.height]}
+function wedge(x,cx,cy,r0,r1,a0,a1){x.beginPath();x.arc(cx,cy,r1,a0,a1);x.arc(cx,cy,r0,a1,a0,true);x.closePath()}
+/* Wheel: the 12 notes round the circle of fifths. Dashed outlines are what the shape should sound like,
+   filled petals are what is heard, and the ring in the middle fills with clarity. */
+function drawWheel(){const[x,W,H]=fitCanvas($('wheel'));if(!W)return;
+ const ti=V.quiet?(idx>=0?idx:after(idx)):V.tI,tg=steps[ti],sh=tg&&shapeOf(tg),ref=sh?refChroma(sh.f):null,tones=tg?QI[tg.q].map(i=>(tg.root+i)%12):[];
+ const cx=W/2,cy=H/2,Z=Math.min(W,H),r0=Z*.2,rM=Z*.39,seg=Math.PI/6;let mx=0;for(const v of V.show)mx=Math.max(mx,v);
+ const cv=V.shown,tc=clarCol(cv,.92);
+ for(let pc=0;pc<12;pc++){const a=-Math.PI/2+FIFTHS.indexOf(pc)*seg,a0=a-seg*.37,a1=a+seg*.37,isT=tones.includes(pc),val=mx?V.show[pc]/mx:0,rv=ref?ref[pc]:0;
+  if(rv>.05){wedge(x,cx,cy,r0,r0+(rM-r0)*rv,a0,a1);x.setLineDash([3,3]);x.lineWidth=1.2;x.strokeStyle=isT?'#f4ebe180':'#f4ebe133';x.stroke();x.setLineDash([])}
+  if(val>.03){wedge(x,cx,cy,r0,r0+(rM-r0)*val,a0,a1);const stray=!isT&&val-rv>.3;
+   x.fillStyle=isT?tc:stray?'hsl(10 80% 58% / .92)':'#b9bec455';x.shadowColor=isT?tc:'transparent';x.shadowBlur=isT?18*cv*V.loud:0;x.fill();x.shadowBlur=0}
+  x.font=`${isT?800:500} ${Math.round(Z*.058)}px Archivo,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillStyle=isT?'#f4ebe1':'#f4ebe166';
+  x.fillText(NOTES[pc],cx+Math.cos(a)*Z*.455,cy+Math.sin(a)*Z*.455)}
+ const rr=r0-Z*.035;x.lineWidth=Z*.03;x.lineCap='round';x.strokeStyle='#ffffff17';x.beginPath();x.arc(cx,cy,rr,0,Math.PI*2);x.stroke();
+ if(!V.quiet&&V.clar!=null&&cv>.005){x.strokeStyle=clarCol(cv);x.beginPath();x.arc(cx,cy,rr,-Math.PI/2,-Math.PI/2+Math.PI*2*cv);x.stroke()}
+ if(tg){const isNext=ti!==idx;x.fillStyle=isNext?'#ff7eb6':'#f4ebe1';x.font=`800 ${Math.round(Z*(tg.name.length>4?.065:.09))}px Archivo,sans-serif`;x.fillText(tg.name,cx,cy-Z*.012);
+  x.font=`700 ${Math.round(Z*.045)}px Archivo,sans-serif`;x.fillStyle='#cbbcad';x.fillText(isNext?'NEXT':'NOW',cx,cy+Z*.06)}}
+/* Trail: one bar per listen, height for loudness and colour for clarity, with strums and chord changes marked */
+function drawTrail(now){const[x,W,H]=fitCanvas($('trail'));if(!W)return;
+ const span=10000,X=t=>W-(now-t)/span*W,bw=Math.max(1.5,W*HOP/span-1),base=H-12;
+ x.fillStyle='#ffffff17';x.fillRect(0,base,W,1);
+ for(const h of V.hist){const px=X(h.t);if(px<0)continue;const ht=Math.max(1.5,Math.min(1,(h.db-S.gate)/40)*(base-16));x.fillStyle=h.v==null?'#ffffff24':clarCol(h.v,.88);x.fillRect(px-bw,base-ht,bw,ht)}
+ x.fillStyle='#f4ebe1aa';for(const t of V.ons){const px=X(t);if(px>=0)x.fillRect(px-1,base+4,2,7)}
+ x.font='700 12px Archivo,sans-serif';x.textBaseline='top';x.textAlign='left';
+ for(const m of V.marks){const px=X(m.t);if(px<-60)continue;x.fillStyle='#ff7eb6';x.fillRect(px-1,0,2,base);x.fillText(m.name,px+4,1)}
+ if(!V.hist.length){x.fillStyle='#cbbcad';x.font='500 14px Archivo,sans-serif';x.textBaseline='middle';x.fillText(eng?'Listening…':'Press Listen or Hear a demo to start the trail.',8,base/2)}}
+function frame(){const now=performance.now();
+ for(let i=0;i<12;i++)V.show[i]+=(V.s[i]-V.show[i])*.3;
+ V.shown+=((V.quiet||V.clar==null?0:V.clar)-V.shown)*.15;
+ drawWheel();drawTrail(eng?now:V.stopT);requestAnimationFrame(frame)}
+
+/* ---- wiring ---- */
+$('presets').innerHTML=PRESETS.map(([n,d,t],i)=>`<button type="button" data-p="${i}">${esc(n)} <small>${esc(d)}</small></button>`).join('');
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=PRESETS[+b.dataset.p][2];$('prog').value=t;load(t)});
+$('prog').value=S.text;
+$('prog').addEventListener('input',()=>load($('prog').value,true));
+for(const[id,d]of[['tdn',-1],['tup',1]])$(id).addEventListener('click',()=>{const t=transposeText($('prog').value,d);$('prog').value=t;load(t,true)});
+document.querySelectorAll('input[name=mode]').forEach(r=>{r.checked=r.value===S.mode;r.addEventListener('change',()=>{S.mode=r.value;save();render()})});
+$('loop').checked=S.loop;$('loop').addEventListener('change',()=>{S.loop=$('loop').checked;save();render()});
+$('listen').addEventListener('click',()=>eng?stop('Stopped. Press Listen to carry on from here.'):start('mic'));
+$('demo').addEventListener('click',()=>eng?stop():start('demo'));
+$('back').addEventListener('click',()=>go(idx-1));
+$('fwd').addEventListener('click',()=>{const j=after(idx);if(j>=0)go(j)});
+$('restart').addEventListener('click',()=>go(-1));
+$('strip').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)});
+$('shape').addEventListener('click',()=>{const nx=steps[after(idx)];if(!nx)return;S.vo[nx.key]=((S.vo[nx.key]||0)+1)%voicings(nx.root,nx.q).length;save();render()});
+addEventListener('keydown',e=>{if(e.target.closest('textarea,input,select')||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(e.key==='ArrowRight'||e.key==='PageDown'){const j=after(idx);if(j>=0)go(j);e.preventDefault()}
+ else if(e.key==='ArrowLeft'||e.key==='PageUp'){if(idx>=0)go(idx-1);e.preventDefault()}
+ else if(e.key==='Home'){go(-1);e.preventDefault()}});
+for(const id of ['gate','hold','a4']){const el=$(id),o=$(id+'O'),u={gate:' dB',hold:' ms',a4:' Hz'}[id];el.value=S[id];o.textContent=S[id]+u;
+ el.addEventListener('input',()=>{S[id]=+el.value;o.textContent=el.value+u;save()})}
+addEventListener('pagehide',()=>stop());
+
+load(S.text);
+requestAnimationFrame(frame);
+status('Press <b>Listen</b> and play the first chord, or <b>Hear a demo</b> to see it follow along.');
+}
+</script>
+</body>
+</html>
