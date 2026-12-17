@@ -77,7 +77,7 @@ if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)addEve
 .tile small{display:block;color:#b9b3dd;font-weight:600;font-size:13px}
 .tile b{font:700 28px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .tile.next{grid-column:span 2}
-.tile.next b{color:var(--lime)}
+.tile.next b{color:var(--lime);font-size:40px}
 .tile.next span{display:block;color:#c4bfe6;font-size:15px}
 .lvl{height:6px;border-radius:9px;background:#ffffff1a;overflow:hidden;margin-top:6px}
 .lvl i{display:block;height:100%;width:0;background:var(--sky);transition:width .06s}
@@ -289,7 +289,7 @@ const detect=(b,sr)=>{
   return sr/(den?T+(e-a)/den:T);
 };
 
-let stream=null,an=null,buf=null;
+let stream=null,an=null,buf=null,src=null;
 const mic={cur:null,stable:0,hist:[],silent:0,slow:0,onset:0,trace:[]};
 const med=a=>{const s=a.slice().sort((p,q)=>p-q);return s[s.length>>1]};
 const startMic=async()=>{
@@ -298,7 +298,7 @@ const startMic=async()=>{
   try{
     const c=ac();await c.resume();
     stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-    an=c.createAnalyser();an.fftSize=2048;c.createMediaStreamSource(stream).connect(an);
+    an=c.createAnalyser();an.fftSize=2048;src=c.createMediaStreamSource(stream);src.connect(an);
     buf=new Float32Array(an.fftSize);
     return true;
   }catch(e){
@@ -307,6 +307,14 @@ const startMic=async()=>{
     $('micmsg').hidden=false;
     return false;
   }
+};
+/** Turn the microphone off: stop its tracks so the browser's recording indicator goes away. */
+const stopMic=()=>{
+  if(src)try{src.disconnect()}catch(e){}
+  if(stream)for(const t of stream.getTracks())t.stop();
+  stream=null;an=null;src=null;
+  Object.assign(mic,{cur:null,stable:0,hist:[],silent:0,slow:0,onset:0,trace:[]});
+  $('lvl').style.width='0';$('hear').textContent='–';
 };
 const listen=now=>{
   an.getFloatTimeDomainData(buf);
@@ -331,9 +339,10 @@ const g={notes:[],spb:0.66,lead:3,meter:4,songTime:0,phase:'idle',demo:false,wai
 const resetStats=()=>{g.score=0;g.streak=0;g.bestStreak=0;g.stats={perfect:0,good:0,late:0,miss:0,wrong:0,hit:0};g.lastHit=null;g.popups=[];g.waiting=false;g.lastCount=0};
 
 const geom=()=>{
-  const W=lane.clientWidth,H=lane.clientHeight,gut=46;
-  const winX=gut+Math.max(70,(W-gut)*0.2);
-  const beatPx=Math.max(60,Math.min(150,(W-gut)/9));
+  const W=lane.clientWidth,H=lane.clientHeight,gut=50;
+  const winX=gut+Math.max(64,(W-gut)*0.2);
+  /* wide beats so even short notes have room for a big label on a phone */
+  const beatPx=Math.max(84,Math.min(170,(W-gut)/7));
   const rows=g.hi-g.lo+1,rowH=(H-24)/rows;
   return{W,H,gut,winX,pps:beatPx/g.spb,rowH,y:m=>12+(g.hi-m+0.5)*rowH};
 };
@@ -357,7 +366,8 @@ const prepare=()=>{
 };
 const fit=()=>{
   const rows=g.hi-g.lo+1;
-  const h=Math.round(Math.max(240,Math.min(rows*24+24,innerHeight*0.62,560)));
+  const perRow=innerWidth<700?36:30;
+  const h=Math.round(Math.max(260,Math.min(rows*perRow+24,innerHeight*0.66,640)));
   lane.style.height=h+'px';resize();
 };
 
@@ -446,7 +456,8 @@ const draw=now=>{
   cx.fillStyle=`rgba(198,245,74,${0.75+glow*0.25})`;cx.fillRect(winX-1.5,0,3,H);
   /* notes */
   const target=g.notes.find(n=>n.state===0);
-  const nh=Math.max(12,Math.min(rowH*0.86,32));
+  /* notes may be taller than one pitch row: neighbouring notes sit at different times, so they don't collide */
+  const nh=Math.max(24,Math.min(rowH*1.8,50));
   for(const n of g.notes){
     const x=winX+(n.t-T)*pps,w=Math.max(12,n.d*pps-4);
     if(x>W||x+w<gut)continue;
@@ -455,13 +466,17 @@ const draw=now=>{
     cx.fillStyle=n.state===1?'#c6f54a':n.state===2?'#ff6f91':'#ece8ff';
     rr(x,yy,w,nh,Math.min(8,nh/2));cx.fill();
     if(n===target&&!g.demo){cx.lineWidth=3;cx.strokeStyle='#c6f54a';cx.stroke()}
-    if(w>18){
-      const fs=Math.min(nh*0.68,18);
+    if(w>16){
+      const label=pc(n.m);
+      let fs=Math.min(nh*0.72,32);
+      cx.font=`700 ${fs}px ${FONT}`;
+      const need=cx.measureText(label).width*1.45+10;
+      if(need>w)fs*=Math.max(0.55,w/need);
       cx.font=`700 ${fs}px ${FONT}`;cx.textBaseline='middle';cx.textAlign='left';
       cx.fillStyle=n.state===2?'#2a0612':n.state===1?'#1a2600':'#15122e';
-      const label=pc(n.m);cx.fillText(label,x+6,yy+nh/2+1);
+      cx.fillText(label,x+5,yy+nh/2+1);
       const lw=cx.measureText(label).width;
-      cx.font=`600 ${fs*0.62}px ${FONT}`;cx.fillText(oct(n.m),x+6+lw+1,yy+nh/2+fs*0.18);
+      cx.font=`600 ${fs*0.62}px ${FONT}`;cx.fillText(oct(n.m),x+5+lw+1,yy+nh/2+fs*0.18);
       if(st.hints&&n.fr){
         cx.textAlign='right';cx.fillStyle=n.state===0?'#5d5880':'#00000099';
         cx.font=`600 ${fs*0.78}px ${FONT}`;
@@ -488,7 +503,7 @@ const draw=now=>{
   cx.stroke();
   if(mic.cur&&now-mic.cur.real<0.12){
     const yy=y(fold(mic.cur.m)),ok=tm!=null&&matches(mic.cur.m,tm);
-    cx.fillStyle=ok?'#c6f54a':'#7cc8ff';cx.beginPath();cx.arc(winX,yy,7,0,7);cx.fill();
+    cx.fillStyle=ok?'#c6f54a':'#7cc8ff';cx.beginPath();cx.arc(winX,yy,9,0,7);cx.fill();
     cx.strokeStyle='#0e0c20';cx.lineWidth=2;cx.stroke();
   }
   /* gutter labels */
@@ -499,7 +514,7 @@ const draw=now=>{
   for(let m=g.lo;m<=g.hi;m++){
     if(NAMES[pcI(m)].includes('#')&&!used.has(m))continue;
     if(rowH<13&&!used.has(m)&&pcI(m)!==0)continue;
-    cx.font=`${used.has(m)?700:600} ${Math.min(15,Math.max(10,rowH*0.8))}px ${FONT}`;
+    cx.font=`${used.has(m)?700:600} ${Math.min(20,Math.max(11,rowH*0.8))}px ${FONT}`;
     cx.fillStyle=m===tm?'#c6f54a':used.has(m)?'#eeebff':'#8a84b3';
     cx.fillText(nm(m),gut-7,y(m)+1);
   }
@@ -508,14 +523,14 @@ const draw=now=>{
   g.popups=g.popups.filter(p=>ns-p.born<0.9);
   cx.textAlign='center';
   cx.lineJoin='round';
-  for(const p of g.popups){const a=(ns-p.born)/0.9,px=winX+44,py=p.y-22-a*26;cx.globalAlpha=1-a;cx.font=`700 21px ${FONT}`;cx.lineWidth=5;cx.strokeStyle='#0e0c20';cx.strokeText(p.text,px,py);cx.fillStyle=p.color;cx.fillText(p.text,px,py)}
+  for(const p of g.popups){const a=(ns-p.born)/0.9,px=winX+44,py=p.y-22-a*26;cx.globalAlpha=1-a;cx.font=`700 26px ${FONT}`;cx.lineWidth=5;cx.strokeStyle='#0e0c20';cx.strokeText(p.text,px,py);cx.fillStyle=p.color;cx.fillText(p.text,px,py)}
   cx.globalAlpha=1;
   /* progress */
   if(g.end>g.lead){cx.fillStyle='#c6f54a';cx.fillRect(gut,H-3,(W-gut)*Math.max(0,Math.min(1,(T-g.lead)/(g.end-g.lead))),3)}
   /* overlays */
   let big='',sub='';
-  if(g.phase==='idle'){big='Ready';sub=stream?'Press Start or Space':'Press Start to use the microphone'}
-  else if(g.phase==='paused'){big='Paused';sub='Press Resume or Space'}
+  if(g.phase==='idle'){big='Ready';sub='Start turns the microphone on'}
+  else if(g.phase==='paused'){big='Paused';sub='Mic off. Resume turns it on'}
   else if(g.phase==='run'&&g.notes.length){const left=Math.ceil((g.notes[0].t-T)/g.spb-1e-6);if(left>=1&&left<=4)big=String(left)}
   if(big){
     cx.fillStyle='#0e0c20b0';rr((W+gut)/2-130,H/2-58,260,sub?112:92,16);cx.fill();
@@ -548,7 +563,8 @@ const buttons=()=>{
 };
 
 const begin=async demo=>{
-  if(!demo&&!(await startMic()))return;
+  if(demo)stopMic();
+  else if(!(await startMic()))return;
   ac().resume();
   const p=preset();
   if(p.gen&&g.phase!=='paused')$('text').value=p.gen();
@@ -556,10 +572,12 @@ const begin=async demo=>{
   g.demo=demo;g.phase='run';$('results').hidden=true;buttons();
   say(demo?'Demo playing':'Get ready');
 };
-const stop=()=>{g.phase='idle';g.demo=false;prepare();buttons()};
+const stop=()=>{g.phase='idle';g.demo=false;stopMic();prepare();buttons()};
+const pause=()=>{g.phase='paused';stopMic();buttons();say('Paused, microphone off')};
 
 const finish=()=>{
   g.phase='done';buttons();
+  if(!st.loop)stopMic();
   const s=g.stats,total=g.notes.length,acc=Math.round(s.hit/total*100),wait=st.mode==='wait'&&!g.demo;
   const key=st.preset+(wait?'-wait':'');
   const prevBest=st.best[key]||0,isBest=!g.demo&&!preset().gen&&g.score>prevBest;
@@ -612,10 +630,14 @@ $('text').addEventListener('input',()=>{
   st.custom=$('text').value;save();
   clearTimeout(tt);tt=setTimeout(()=>{if(g.phase!=='run'){g.phase='idle';buttons();prepare()}},250);
 });
-$('go').addEventListener('click',()=>{
-  if(g.phase==='run'){g.phase='paused';buttons();say('Paused')}
-  else if(g.phase==='paused'){g.phase='run';buttons()}
-  else begin(false);
+let goBusy=false;
+$('go').addEventListener('click',async()=>{
+  if(goBusy)return;goBusy=true;
+  try{
+    if(g.phase==='run')pause();
+    else if(g.phase==='paused'){if(g.demo||await startMic()){g.phase='run';buttons()}}
+    else await begin(false);
+  }finally{goBusy=false}
 });
 $('restart').addEventListener('click',()=>begin(g.demo));
 $('demo').addEventListener('click',()=>g.demo&&g.phase==='run'?stop():begin(true));
@@ -624,7 +646,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Space'&&!e.target.closest('button')){e.preventDefault();$('go').click()}
   else if(e.key==='Escape'&&g.phase!=='idle')stop();
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&g.phase==='run'){g.phase='paused';buttons()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&g.phase==='run')pause()});
 new ResizeObserver(()=>{resize();if(g.phase==='idle')prepare()}).observe(lane);
 
 /* ---------- main loop ---------- */
