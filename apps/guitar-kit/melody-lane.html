@@ -93,6 +93,16 @@ if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)addEve
 .msg{margin:12px 0 0;padding:12px 14px;border-radius:10px;background:#ff6f9124;border:1px solid #ff6f9166;font-size:15px;color:var(--cream)}
 .results{margin-top:16px;padding:20px;border-radius:16px;background:#c6f54a14;border:1px solid #c6f54a55}
 .results h2{color:var(--lime)}
+.board{list-style:none;counter-reset:r;padding:0;margin:12px 0;display:grid;gap:6px;max-width:520px}
+.board li{counter-increment:r;display:flex;align-items:baseline;gap:12px;padding:8px 14px;border-radius:10px;background:#8882}
+.board li::before{content:counter(r);font:700 18px "Barlow Condensed",sans-serif;opacity:.6;min-width:1ch}
+.board b{font:700 22px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.board span{margin-left:auto;font-size:14px;opacity:.8;text-align:right}
+.board li.new{outline:2px solid var(--lime)}
+.tile .sub{display:block;color:#b9b3dd;font-size:13px;font-weight:600}
+.scores{border-top:1px solid var(--line)}
+.scores p{color:var(--mute);margin:6px 0 0}
+.scores .ghost{border-color:var(--line);background:var(--card)}
 .rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:14px 0}
 .results p{margin:8px 0;color:#d6d1f5}
 .rbtns{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
@@ -152,7 +162,7 @@ if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)addEve
       <div class="tile tuner"><small>Tuner</small><div class="tun"><b id="tnote">–</b><span id="tcents"></span></div>
         <div class="meter" aria-hidden="true"><i class="mid"></i><i id="needle"></i></div>
         <button class="ghost sm" id="tunebtn">Turn tuner on</button></div>
-      <div class="tile"><small>Score</small><b id="score">0</b></div>
+      <div class="tile"><small>Score</small><b id="score">0</b><span class="sub" id="bestline">&nbsp;</span></div>
       <div class="tile"><small>Streak</small><b id="streak">0</b></div>
       <div class="tile"><small>Notes hit</small><b id="hits">0 / 0</b></div>
     </div>
@@ -183,6 +193,15 @@ if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)addEve
       </ul>
       <p>The guitar's open strings are E2 A2 D3 G3 B3 E4.</p>
     </div>
+  </div>
+</section>
+
+<section class="scores">
+  <div class="wrap">
+    <h2>High scores</h2>
+    <p id="boardfor"></p>
+    <div id="board"></div>
+    <button class="ghost" id="clearscores" hidden>Clear these scores</button>
   </div>
 </section>
 
@@ -229,9 +248,11 @@ const PRESETS=[
 
 /* ---------- settings ---------- */
 const KEY='melody-lane';
-const st=Object.assign({preset:'ode',bpm:90,mode:'play',any:true,hints:true,guide:false,loop:false,custom:'',best:{}},(()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}})());
+const st=Object.assign({preset:'ode',bpm:90,mode:'play',any:true,hints:true,guide:false,loop:false,custom:'',scores:{}},(()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}})());
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 const preset=()=>PRESETS.find(p=>p.id===st.preset)||PRESETS[0];
+/* older versions kept a single best score per melody: carry it into the high score lists */
+if(st.best){for(const[k,v]of Object.entries(st.best))if(v&&!st.scores[k])st.scores[k]=[{s:v,d:0}];delete st.best;save()}
 
 /* ---------- parsing ---------- */
 const BASE={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
@@ -390,7 +411,7 @@ const prepare=()=>{
   g.lead=Math.max(4*g.spb,(W-winX)/pps+0.3);
   let t=g.lead,k=0;g.notes=[];
   for(const it of p.items){const d=it.beats*g.spb;if(it.m!=null)g.notes.push({m:it.m,t,d,fr:fr[k++],state:0,toned:false,wrong:0});t+=d}
-  g.end=t;g.songTime=0;resetStats();hud();
+  g.end=t;g.songTime=0;resetStats();hud();renderBest();
   return true;
 };
 const fit=()=>{
@@ -572,6 +593,26 @@ const draw=now=>{
   }
 };
 
+/* ---------- high scores: top five per melody and mode ---------- */
+/** Melody and mode the scores belong to; your own melodies are told apart by their notes. */
+const scoreKey=()=>{
+  const p=preset();let k=p.id;
+  if(p.id==='custom'){let h=0;for(const ch of $('text').value.replace(/\s+/g,' ').trim())h=(h*31+ch.charCodeAt(0))|0;k+=':'+(h>>>0).toString(36)}
+  return k+(st.mode==='wait'?'-wait':'');
+};
+const board=()=>st.scores[scoreKey()]||[];
+const boardHTML=(list,mark)=>list.length?`<ol class="board">${list.map(e=>{
+  const bits=[e.a!=null?e.a+'% accuracy':null,e.w!=null?(e.w===0?'no wrong notes':e.w+' wrong'):null,e.b?e.b+' BPM':null,e.d?new Date(e.d).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):null].filter(Boolean);
+  return `<li${e===mark?' class="new"':''}><b>${e.s.toLocaleString()}</b><span>${bits.join(' · ')}</span></li>`}).join('')}</ol>`
+  :'<p>No scores yet. Finish a run to set one.</p>';
+const renderBest=mark=>{
+  const list=board();
+  $('bestline').textContent=list.length?'Best '+list[0].s.toLocaleString():'No best yet';
+  $('boardfor').textContent=preset().name.replace(/ \(edit below\)/,'')+(st.mode==='wait'?', Wait for me':', Play along');
+  $('board').innerHTML=boardHTML(list,mark);
+  $('clearscores').hidden=!list.length;
+};
+
 /* ---------- HUD and flow ---------- */
 let lastHud='';
 const hud=()=>{
@@ -609,9 +650,14 @@ const finish=()=>{
   g.phase='done';buttons();
   if(!st.loop)stopMic();
   const s=g.stats,total=g.notes.length,acc=Math.round(s.hit/total*100),wait=st.mode==='wait'&&!g.demo;
-  const key=st.preset+(wait?'-wait':'');
-  const prevBest=st.best[key]||0,isBest=!g.demo&&!preset().gen&&g.score>prevBest;
-  if(isBest){st.best[key]=g.score;save()}
+  let rank=-1,entry=null;
+  if(!g.demo&&g.score>0){
+    entry={s:g.score,b:st.bpm,d:Date.now(),...(wait?{w:s.wrong}:{a:acc})};
+    const list=board().concat(entry).sort((x,y)=>y.s-x.s||x.d-y.d).slice(0,5);
+    rank=list.indexOf(entry);
+    if(rank>=0){st.scores[scoreKey()]=list;save()}
+    renderBest(entry);
+  }
   const trouble={};for(const n of g.notes)if(n.state===2||n.wrong)trouble[nm(n.m)]=(trouble[nm(n.m)]||0)+1;
   const tl=Object.entries(trouble).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,v])=>`${k}${v>1?` (${v}×)`:''}`).join(', ');
   const tile=(l,v)=>`<div class="tile"><small>${l}</small><b>${v}</b></div>`;
@@ -624,8 +670,9 @@ const finish=()=>{
   else if(acc<60){advice='Lots of misses. Slow it down, or switch to Wait for me to learn the notes first.';btn=`<button class="ghost" data-bpm="${Math.max(40,Math.round(st.bpm*0.8))}">Slow to ${Math.max(40,Math.round(st.bpm*0.8))} BPM</button>`}
   else advice='Getting there. Run it again.';
   const r=$('results');
-  r.innerHTML=`<h2>${g.demo?'Demo finished':isBest?'New best score!':'Finished'}</h2><div class="rgrid">${tiles.join('')}</div>
-   <p>${advice}</p>${tl&&!g.demo?`<p>Notes to work on: <b>${tl}</b></p>`:''}${prevBest&&!g.demo&&!isBest?`<p>Your best on this melody: ${prevBest.toLocaleString()}</p>`:''}
+  const head=g.demo?'Demo finished':rank===0?'New best score!':rank>0?`High score: number ${rank+1}`:'Finished';
+  r.innerHTML=`<h2>${head}</h2><div class="rgrid">${tiles.join('')}</div>
+   <p>${advice}</p>${tl&&!g.demo?`<p>Notes to work on: <b>${tl}</b></p>`:''}${g.demo?'':`<p>High scores for this melody${wait?' (Wait for me)':''}:</p>${boardHTML(board(),entry)}`}
    <div class="rbtns"><button class="go" data-again>Play again</button>${btn}</div>`;
   r.hidden=false;
   say(`Finished. ${wait?`${s.wrong} wrong notes.`:`Score ${g.score}, accuracy ${acc} percent.`}`);
@@ -652,7 +699,7 @@ $('preset').addEventListener('change',e=>choose(e.target.value));
 const nudge=d=>{st.bpm=Math.max(40,Math.min(200,st.bpm+d));save();renderBpm()};
 $('slower').addEventListener('click',()=>nudge(-5));
 $('faster').addEventListener('click',()=>nudge(5));
-document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;st.mode=b.dataset.mode;save();renderMode();if(g.phase!=='idle')stop()});
+document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;st.mode=b.dataset.mode;save();renderMode();renderBest();if(g.phase!=='idle')stop()});
 for(const k of ['any','hints','guide','loop']){$(k).checked=st[k];$(k).addEventListener('change',e=>{st[k]=e.target.checked;save();lastHud='';hud()})}
 let tt=0;
 $('text').addEventListener('input',()=>{
@@ -668,6 +715,10 @@ $('go').addEventListener('click',async()=>{
     else if(g.phase==='paused'){if(g.demo||await startMic()){g.phase='run';buttons()}}
     else await begin(false);
   }finally{goBusy=false}
+});
+$('clearscores').addEventListener('click',()=>{
+  if(!confirm('Clear the high scores for '+$('boardfor').textContent+'?'))return;
+  delete st.scores[scoreKey()];save();renderBest();
 });
 $('tunebtn').addEventListener('click',()=>{if(stream)stopMic();else startMic()});
 $('restart').addEventListener('click',()=>begin(g.demo));
