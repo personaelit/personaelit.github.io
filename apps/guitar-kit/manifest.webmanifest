@@ -1,7 +1,7 @@
 {
   "name": "Guitar kit",
   "short_name": "Guitar Kit",
-  "description": "Browser tools for guitar practice: tuner, chord finder, chord catcher, scale fingering, progression explorer and metronome trainer.",
+  "description": "Browser tools for guitar practice: tuner, chord finder, chord catcher, scale fingering, progression explorer, chord prompter, melody lane and metronome trainer.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
