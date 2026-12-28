@@ -10,18 +10,32 @@ const winOverlay = document.getElementById('win-overlay');
 
 let state = null;
 let activeLevel = LEVELS[0];
+let selectedId = null; // tray tile picked by tap, waiting for a cell
 
 function startGame(level) {
   activeLevel = level;
   hideWin(winOverlay);
+  selectedId = null;
   state = generatePuzzle(level);
   render();
 }
 
 function render() {
-  renderGrid(gridEl, state, { onDrop, onRemove });
-  renderTray(trayEl, state.tray);
+  renderGrid(gridEl, state, { onDrop, onRemove, onPlace });
+  renderTray(trayEl, state.tray, selectedId, onSelect);
+  gridEl.classList.toggle('placing', selectedId !== null);
   updateSums(gridEl, state.board);
+}
+
+// Tap to place: phones do not start a native drag on an ordinary finger swipe
+function onSelect(id) {
+  selectedId = selectedId === id ? null : id;
+  render();
+}
+
+function onPlace(row, col) {
+  if (selectedId === null) return;
+  onDrop(row, col, { type: 'tray', id: selectedId });
 }
 
 function onRemove(row, col) {
@@ -33,6 +47,7 @@ function onRemove(row, col) {
 }
 
 function onDrop(row, col, data) {
+  selectedId = null;
   if (data.type === 'tray') {
     const idx = state.tray.findIndex(t => t.id === data.id);
     if (idx === -1) return;

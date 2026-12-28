@@ -125,6 +125,11 @@ h1 {
   border: 2px dashed #2e2e50;
 }
 
+.placing .cell.empty {
+  border-color: #7b8cde;
+  cursor: pointer;
+}
+
 .cell.filled {
   background: #2c3a6a;
   color: #dde2ff;
@@ -208,6 +213,13 @@ h1 {
   background: #374580;
   transform: translateY(-2px);
   box-shadow: 0 5px 14px rgba(123, 140, 222, 0.25);
+}
+
+.tile.selected {
+  background: #7b8cde;
+  color: #fff;
+  outline: 2px solid #dde2ff;
+  outline-offset: 2px;
 }
 
 .tile:active {

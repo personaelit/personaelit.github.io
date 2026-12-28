@@ -64,6 +64,7 @@ function makeCell(r, c, board, givens, callbacks) {
     });
   } else {
     cell.classList.add('empty');
+    cell.addEventListener('click', () => callbacks.onPlace(r, c));
   }
 
   cell.addEventListener('dragover', e => {
