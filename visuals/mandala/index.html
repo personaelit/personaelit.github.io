@@ -2,111 +2,39 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>12-Fold Seed of Life — Canvas</title>
-  <style>
-    html, body { height: 100%; margin: 0; }
-    body {
-      background: radial-gradient(1200px 800px at 70% 20%, #0b1221 0%, #070d19 55%, #060910 100%);
-      color: #e5e7eb; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
-      overflow: hidden;
-    }
-    #c { position:fixed; inset:0; width:100%; height:100%; display:block; }
-
-    .hud {
-      position: fixed; left: 12px; top: 12px; display: grid; gap: 10px;
-      background: rgba(15,23,42,.72); border: 1px solid rgba(255,255,255,.08);
-      padding: 12px 14px; border-radius: 10px; backdrop-filter: blur(6px);
-      box-shadow: 0 8px 30px rgba(0,0,0,.35);
-    }
-    .row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
-    .row > label { white-space: nowrap; font-size: 12px; opacity: .9; }
-    .row > input[type="range"] { width: 220px; }
-    .row > input[type="number"] { width: 64px; background:#0b1326; color:#dbeafe; border:1px solid rgba(255,255,255,.15); border-radius:6px; padding:6px 8px;}
-    .toggle { display:flex; align-items:center; gap:8px; font-size:12px; }
-    .bar { height:1px; background:linear-gradient(90deg, transparent, rgba(255,255,255,.25), transparent); margin:4px 0 2px; }
-    h1 { margin:0; font-size:14px; letter-spacing:.12em; text-transform:uppercase; opacity:.9; }
-    .badge { font-size:11px; opacity:.75; }
-    .footer {
-      position: fixed; right: 14px; bottom: 12px; font-size: 12px; opacity: .65;
-      background: rgba(15,23,42,.6); padding: 6px 10px; border-radius: 8px; border:1px solid rgba(255,255,255,.08);
-    }
-    a { color:#93c5fd; text-decoration:none }
-    a:hover { text-decoration:underline }
-  </style>
+  <link rel="stylesheet" href="/assets/kit/kit.css" />
+<style>
+  :root { --pk-bg: radial-gradient(1200px 800px at 70% 20%, #0b1221 0%, #070d19 55%, #060910 100%); --pk-accent: #93c5fd; }
+</style>
 </head>
-<body>
-  <canvas id="c"></canvas>
+<body class="pk">
+  <canvas id="c" class="pk-canvas"></canvas>
 
-  <div class="hud" id="hud">
-    <div class="row" style="grid-template-columns:auto auto;">
-      <h1>12-Fold Seed of Life</h1><span class="badge">Canvas</span>
-    </div>
-    <div class="bar"></div>
-
-    <div class="row">
-      <label>Mode</label>
-      <div style="display:flex; gap:8px;">
-        <label class="toggle"><input id="modeFill" type="radio" name="mode" checked> Disks</label>
-        <label class="toggle"><input id="modeStroke" type="radio" name="mode"> Lines</label>
+  <section class="pk-panel" id="hud">
+    <header class="pk-head"><h1 class="pk-title">12-Fold Seed of Life</h1></header>
+    <div class="pk-body">
+      <div class="pk-field" role="group" aria-label="Mode">
+        <span>Mode</span>
+        <div class="pk-row">
+          <label class="pk-check"><input id="modeFill" type="radio" name="mode" checked> Disks</label>
+          <label class="pk-check"><input id="modeStroke" type="radio" name="mode"> Lines</label>
+        </div>
       </div>
-      <span></span>
+      <label class="pk-field"><span>Outer count</span><input id="count" type="number" min="3" max="48" step="1" value="12" /></label>
+      <label class="pk-field"><span>Circle radius</span><input id="radius" type="range" min="30" max="320" value="140" /><span id="radiusVal">140</span></label>
+      <label class="pk-field"><span>Opacity</span><input id="alpha" type="range" min="0.05" max="1" step="0.01" value="0.28" /><span id="alphaVal">0.28</span></label>
+      <label class="pk-field"><span>Speed (°/s)</span><input id="speed" type="range" min="-180" max="180" step="1" value="24" /><span id="speedVal">24</span></label>
+      <label class="pk-field"><span>Stroke width</span><input id="lineWidth" type="range" min="0.5" max="10" step="0.5" value="2" /><span id="lineWidthVal">2</span></label>
+      <label class="pk-field"><span>Glow</span><input id="glow" type="checkbox" checked></label>
+      <label class="pk-field"><span>Autorotate</span><input id="autorotate" type="checkbox" checked></label>
+      <label class="pk-field"><span>Central circle</span><input id="showCenter" type="checkbox" checked></label>
+      <p class="pk-hint">Drag to rotate. Double-tap or double-click to reset the view.</p>
     </div>
+  </section>
 
-    <div class="row">
-      <label>Outer Count</label>
-      <input id="count" type="number" min="3" max="48" step="1" value="12" />
-      <span class="badge">default 12</span>
-    </div>
-
-    <div class="row">
-      <label>Circle Radius</label>
-      <input id="radius" type="range" min="30" max="320" value="140" />
-      <span id="radiusVal">140</span>
-    </div>
-
-    <div class="row">
-      <label>Opacity</label>
-      <input id="alpha" type="range" min="0.05" max="1" step="0.01" value="0.28" />
-      <span id="alphaVal">0.28</span>
-    </div>
-
-    <div class="row">
-      <label>Glow</label>
-      <label class="toggle"><input id="glow" type="checkbox" checked> Enable</label>
-      <span></span>
-    </div>
-
-    <div class="row">
-      <label>Autorotate</label>
-      <label class="toggle"><input id="autorotate" type="checkbox" checked> On</label>
-      <span></span>
-    </div>
-
-    <div class="row">
-      <label>Speed (°/s)</label>
-      <input id="speed" type="range" min="-180" max="180" step="1" value="24" />
-      <span id="speedVal">24</span>
-    </div>
-
-    <div class="row">
-      <label>Stroke Width</label>
-      <input id="lineWidth" type="range" min="0.5" max="10" step="0.5" value="2" />
-      <span id="lineWidthVal">2</span>
-    </div>
-
-    <div class="row">
-      <label>Central Circle</label>
-      <label class="toggle"><input id="showCenter" type="checkbox" checked> Show</label>
-      <span></span>
-    </div>
-  </div>
-
-  <div class="footer">
-    Drag to rotate manually • Double-click to reset view
-  </div>
-
-  <script>
+<script>
     const canvas = document.getElementById('c');
     const ctx = canvas.getContext('2d');
 
@@ -298,5 +226,6 @@
     }
     draw();
   </script>
+<script type="module" src="/assets/kit/kit.js"></script>
 </body>
 </html>

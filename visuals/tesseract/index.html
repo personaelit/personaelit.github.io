@@ -2,29 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Tesseract — 4D Projection with Glowing Panes</title>
+<link rel="stylesheet" href="/assets/kit/kit.css" />
 <style>
-  html,body{height:100%;margin:0;overflow:hidden}
-  body{
-    background: radial-gradient(1200px 800px at 70% 20%, #12223f 0%, #0b1426 55%, #070b14 100%);
-    color:#e5e7eb; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial
-  }
-  #c{position:fixed; inset:0; width:100%; height:100%; display:block}
-  .hud{
-    position:fixed; left:12px; top:12px; background:rgba(15,23,42,.7);
-    border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:10px 12px;
-    backdrop-filter:blur(6px); font-size:12px; max-width:680px
-  }
-  .row{display:flex; align-items:center; gap:10px; margin:6px 0; flex-wrap:wrap}
-  .row input[type="range"]{width:160px}
-  input[type="color"], select, button{
-    background:#172033; color:#e5e7eb; border:1px solid rgba(255,255,255,.12); border-radius:10px;
-    padding:6px 10px; cursor:pointer
-  }
-  button:hover{background:#1c2942}
-  .pill{display:inline-block; padding:4px 8px; border:1px solid rgba(255,255,255,.12); border-radius:999px; background:#101a2d}
-  label{opacity:.9}
+  :root { --pk-bg: radial-gradient(1200px 800px at 70% 20%, #12223f 0%, #0b1426 55%, #070b14 100%); --pk-accent: #66aaff; }
+  #projUI { display: grid; gap: 10px; }
 </style>
 
 <!-- Import map for three.js -->
@@ -32,35 +15,33 @@
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
 </script>
 </head>
-<body>
-<canvas id="c"></canvas>
+<body class="pk">
+<canvas id="c" class="pk-canvas"></canvas>
 
-<div class="hud">
-  <div class="row"><strong>Tesseract — 4D Projection</strong>
-    <button id="resetCam">Reset Camera</button>
+<section class="pk-panel">
+  <header class="pk-head"><h1 class="pk-title">Tesseract: 4D Projection</h1></header>
+  <div class="pk-actions"><button id="resetCam">Reset camera</button></div>
+  <div class="pk-body">
+    <div id="projUI">
+      <label class="pk-field"><span>Spin XW</span><input id="rxw" type="range" min="-2" max="2" step="0.01" value="0.6"></label>
+      <label class="pk-field"><span>Spin YW</span><input id="ryw" type="range" min="-2" max="2" step="0.01" value="0.7"></label>
+      <label class="pk-field"><span>Spin ZW</span><input id="rzw" type="range" min="-2" max="2" step="0.01" value="0.5"></label>
+      <label class="pk-field"><span>Depth d</span><input id="depth" type="range" min="1.2" max="4" step="0.01" value="2.2"></label>
+      <label class="pk-field"><span>Edge Width</span><input id="ew" type="range" min="1" max="5" step="1" value="2"></label>
+      <label class="pk-field"><span>Scale</span><input id="scale" type="range" min="0.5" max="2" step="0.01" value="1.2"></label>
+      <label class="pk-field"><span>Fade Backfaces</span><input id="fade" type="checkbox" checked></label>
+      <div class="pk-group">
+        <span class="pk-legend">Panes</span>
+        <label class="pk-field"><span>Opacity</span><input id="paneOp" type="range" min="0.05" max="0.9" step="0.01" value="0.35"></label>
+        <label class="pk-field"><span>Glow (Additive)</span><input id="paneGlow" type="checkbox" checked></label>
+        <label class="pk-field"><span>Tint</span><input id="paneColor" type="color" value="#66aaff"></label>
+        <label class="pk-field"><span>Outline</span><input id="edgesOn" type="checkbox" checked></label>
+      </div>
+    </div>
+    <p class="pk-hint">Drag to orbit. Scroll or pinch to zoom.</p>
   </div>
+</section>
 
-  <div id="projUI">
-    <div class="row">
-      <label>Spin XW</label><input id="rxw" type="range" min="-2" max="2" step="0.01" value="0.6">
-      <label>Spin YW</label><input id="ryw" type="range" min="-2" max="2" step="0.01" value="0.7">
-      <label>Spin ZW</label><input id="rzw" type="range" min="-2" max="2" step="0.01" value="0.5">
-      <label>Depth d</label><input id="depth" type="range" min="1.2" max="4" step="0.01" value="2.2">
-    </div>
-    <div class="row">
-      <label>Edge Width</label><input id="ew" type="range" min="1" max="5" step="1" value="2">
-      <label>Scale</label><input id="scale" type="range" min="0.5" max="2" step="0.01" value="1.2">
-      <label>Fade Backfaces</label><input id="fade" type="checkbox" checked>
-    </div>
-    <div class="row">
-      <span class="pill">Panes</span>
-      <label>Opacity</label><input id="paneOp" type="range" min="0.05" max="0.9" step="0.01" value="0.35">
-      <label>Glow (Additive)</label><input id="paneGlow" type="checkbox" checked>
-      <label>Tint</label><input id="paneColor" type="color" value="#66aaff">
-      <label>Outline</label><input id="edgesOn" type="checkbox" checked>
-    </div>
-  </div>
-</div>
 
 <script type="module">
 import * as THREE from "three";
@@ -358,5 +339,6 @@ edgesOnUI.addEventListener('change', ()=>{
   buildPanes(); // rebuild to add/remove outlines
 });
 </script>
+<script type="module" src="/assets/kit/kit.js"></script>
 </body>
 </html>
