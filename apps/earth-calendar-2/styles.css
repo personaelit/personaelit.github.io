@@ -503,3 +503,24 @@ a {
         transition-duration: 0.01ms !important;
     }
 }
+
+/* Link back to the main site */
+.site-back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  color: inherit;
+  font-size: .875rem;
+  text-decoration: none;
+  opacity: .75;
+}
+.site-back:hover, .site-back:focus-visible { opacity: 1; text-decoration: underline; }
+
+@media (pointer: coarse) {
+    /* iOS zooms the page when a focused field is under 16px */
+    .date-picker, .notes-textarea, .form-group input { font-size: 16px; }
+}
+@media (max-width: 768px) {
+    .site-back { align-self: center; }
+}

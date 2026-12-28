@@ -10,6 +10,7 @@
     body {
       display: flex;
       height: 100vh;
+      height: 100dvh;
       overflow: hidden;
       background: #f2f1ec;
       font-family: system-ui, -apple-system, sans-serif;
@@ -171,7 +172,7 @@
     /* ── Pattern grid ───────────────────────────────────── */
     .pat-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 0.28rem;
     }
 
@@ -217,6 +218,37 @@
       margin-top: 0.1rem;
     }
 
+    .site-back {
+      color: #555;
+      font-size: 0.8rem;
+      text-decoration: none;
+    }
+    .site-back:hover { text-decoration: underline; }
+
+    /* ── Phones: drawing on top, controls below ──────────── */
+    @media (max-width: 600px) {
+      body { flex-direction: column; }
+      #canvas-wrap { flex: 0 0 45%; min-height: 0; padding: 0.5rem; }
+      #panel {
+        flex: 1;
+        width: 100%;
+        min-height: 0;
+        border-left: none;
+        border-top: 1px solid #ddd;
+        padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+      }
+      #panel > * { flex-shrink: 0; }
+      #panel > .spacer { display: none; }
+    }
+
+    @media (pointer: coarse) {
+      .btn-row button, .action, .check-row, .site-back { min-height: 44px; }
+      .btn-row button { min-width: 44px; }
+      .site-back { display: inline-flex; align-items: center; }
+      .range-row input[type=range] { height: 44px; }
+      .check-row input { width: 20px; height: 20px; }
+    }
+
     /* ── Print ───────────────────────────────────────────── */
     @media print {
       body { background: white; overflow: visible; height: auto; }
@@ -233,6 +265,7 @@
 </div>
 
 <aside id="panel">
+  <a class="site-back" href="/#/digital-craft">← Personaelit</a>
   <h1>Mandala</h1>
   <hr class="divider">
 

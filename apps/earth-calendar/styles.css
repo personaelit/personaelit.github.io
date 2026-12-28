@@ -278,3 +278,27 @@ canvas {
         transform: scale(1);
     }
 }
+
+/* Link back to the main site */
+.site-back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  color: inherit;
+  font-size: .875rem;
+  text-decoration: none;
+  opacity: .75;
+}
+.site-back:hover, .site-back:focus-visible { opacity: 1; text-decoration: underline; }
+
+.site-back {
+    position: absolute;
+    top: env(safe-area-inset-top, 0px);
+    right: 20px;
+    z-index: 10;
+    color: #fff;
+}
+@media screen and (max-width: 768px) {
+    .site-back { right: auto; left: 12px; }
+}

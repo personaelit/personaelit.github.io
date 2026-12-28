@@ -208,6 +208,7 @@ select {
 
 .nav-btn {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1580,4 +1581,18 @@ select {
   font-size: var(--text-sm);
   color: var(--text-muted);
   font-style: italic;
+}
+
+/* Finger-sized targets on touch screens */
+@media (pointer: coarse) {
+  .tag, .btn-sm, .btn-xs { min-height: 36px; }
+  .tag { display: inline-flex; align-items: center; }
+  .btn-icon { min-width: 44px; min-height: 44px; }
+}
+
+/* Six tabs have to fit on the narrowest phones */
+@media (max-width: 359px) {
+  .nav-btn {
+    padding-inline: 0;
+  }
 }
