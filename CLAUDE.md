@@ -21,7 +21,7 @@ This file provides guidance for Claude Code and other AI assistants working on t
 - `apps/` - Streak tracker, weight tracker, calendar, framework workbook
 - `visuals/` - Sacred geometry, dimensional art, meditative visuals
 
-Each standalone experience is completely self-contained with its own HTML, CSS, and JS.
+Each standalone experience has its own HTML, CSS, and JS. Games and visuals share one dependency, the controls kit in `assets/kit/` (see below). Apps are fully self-contained.
 
 ## Tech Stack
 
@@ -50,6 +50,8 @@ Each standalone experience is completely self-contained with its own HTML, CSS, 
 - `assets/styles/base.css` - Reset, typography, layout primitives
 - `assets/styles/components.css` - Header, nav, cards, buttons
 
+- `assets/kit/kit.css` and `assets/kit/kit.js` - Shared controls for games and visuals (not loaded by the main site)
+
 **Key variables:** `--bg`, `--surface`, `--text`, `--link`, `--accent`
 
 ## Common Tasks
@@ -73,8 +75,42 @@ Use `data-link` attribute for SPA navigation:
 ### Adding a New Game/App/Visual
 1. Create folder under `games/`, `apps/`, or `visuals/`
 2. Add complete `index.html` (full page, not SPA fragment)
-3. Include all CSS and JS locally or inline
+3. Include all CSS and JS locally or inline. Games and visuals use the controls kit
 4. Link from `content/digital-craft.html` or relevant page
+
+### Using the Controls Kit (games and visuals)
+
+The kit provides the control panel (card on desktop, bottom sheet on phones, side sheet on phones held sideways), sliders, buttons, toasts, touch-sized targets and the back link to the site.
+
+```html
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <link rel="stylesheet" href="/assets/kit/kit.css" />
+  <style>
+    :root { --pk-bg: #0b0f14; --pk-accent: #7cc0ff; } /* the page's own colors */
+  </style>
+</head>
+<body class="pk">
+  <canvas id="c" class="pk-canvas"></canvas>
+  <section class="pk-panel">
+    <header class="pk-head"><h1 class="pk-title">Name</h1></header>
+    <div class="pk-actions"><!-- always visible -->
+      <button class="pk-primary" id="play">Play</button>
+    </div>
+    <div class="pk-body"><!-- collapses -->
+      <label class="pk-field"><span>Speed</span><input id="speed" type="range"><output>1</output></label>
+    </div>
+  </section>
+  <script>/* page code */</script>
+  <script type="module" src="/assets/kit/kit.js"></script>
+</body>
+```
+
+- `kit.js` adds the back link and the show/hide button. Do not write either by hand
+- Panels start open on large screens and closed on phones. Add `data-open="false"` to start closed everywhere
+- Pages without a panel load both files and get a floating back link
+- Change shared behavior in the kit, and keep only colors and page-specific pieces in the page
+- Never set `user-scalable=no` or `maximum-scale`; put `touch-action: none` on the canvas instead
 
 ## Development
 
@@ -132,4 +168,4 @@ When discussing code locations, use the format:
 - Don't create package.json or node_modules
 - Don't minify or transpile - raw code is intentional
 - Don't add heavy frameworks to the core site
-- Don't put shared code in standalone games/apps/visuals
+- Don't share code between standalone games/apps/visuals, other than the controls kit in `assets/kit/`
