@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Clarity scope</title>
+<meta name="description" content="A full-screen guitar visualizer: play a chord or note and see its name, the note at the bottom of it, and how clearly it rings, scored on tone, tuning and sustain.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Guitar Kit">
+<meta name="theme-color" content="#0b0907">
+<style>
+:root{color-scheme:dark;--bg:#0b0907;--ink:#f6ece0;--mute:#b5a596;--line:#ffffff22;--acc:#9d8cff;--R:200px;--cx:50%;--cy:50%;--fs:120px}
+*{box-sizing:border-box;min-width:0}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.app{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+
+/* top bar */
+.bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));position:relative;z-index:2}
+.bar h1{font:700 clamp(22px,3vw,28px)/1 "Barlow Condensed",sans-serif;margin:0 auto 0 4px}
+.back{color:var(--mute);text-decoration:none;font-weight:600;font-size:15px;min-height:44px;display:inline-flex;align-items:center}
+.back:hover{color:var(--ink)}
+button{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid #ffffff55;background:transparent;color:inherit;cursor:pointer}
+button:hover{border-color:var(--ink)}
+.pri{background:var(--acc);border-color:var(--acc);color:#140f2a}
+.pri.on{background:#ff6b55;border-color:#ff6b55;color:#2a0d08}
+.sens{display:inline-flex;align-items:center;gap:8px;color:var(--mute);font-size:14px}
+.sens input{width:110px;accent-color:var(--acc)}
+@media(max-width:560px){.sens span{display:none}.sens input{width:80px}.bar h1{font-size:22px}}
+
+/* stage */
+.stage{position:relative;overflow:hidden}
+#viz{position:absolute;inset:0;width:100%;height:100%;display:block}
+.center{position:absolute;left:var(--cx);top:var(--cy);transform:translate(-50%,-50%);width:calc(var(--R) * 1.55);text-align:center;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:calc(var(--R) * .02)}
+#chord{font:700 var(--fs)/.9 "Barlow Condensed",sans-serif;letter-spacing:-.01em;white-space:nowrap;transition:opacity .3s}
+#kind{font-size:max(13px,calc(var(--R) * .072));color:var(--mute);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+#note{font:600 max(15px,calc(var(--R) * .1))/1.1 "Barlow Condensed",sans-serif;color:var(--ink)}
+#note small{color:var(--mute);font-size:.7em;margin-left:.3em}
+.clar{margin-top:calc(var(--R) * .05);display:flex;align-items:baseline;gap:.35em}
+#pct{font:700 max(22px,calc(var(--R) * .17))/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+#word{font-size:max(14px,calc(var(--R) * .08));font-weight:600}
+.dim #chord,.dim #note,.dim .clar{opacity:.45}
+#demoCap{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#ffffff14;border:1px solid var(--line);padding:4px 14px;border-radius:999px;font-size:14px;color:var(--ink);white-space:nowrap}
+#msg{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:min(92vw,560px);text-align:center;color:var(--mute);font-size:15px;margin:0}
+#msg b{color:var(--ink)}
+
+/* bottom meters */
+.meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.4fr);gap:10px 22px;align-items:end;padding:10px max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));border-top:1px solid var(--line)}
+.m{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:14px}
+.m b{font-weight:600}
+.m output{color:var(--mute);font-variant-numeric:tabular-nums}
+.m .t{grid-column:1/-1;height:6px;border-radius:3px;background:#ffffff18;overflow:hidden}
+.m .t i{display:block;height:100%;width:0;border-radius:3px;background:var(--acc);transition:width .25s}
+.hist{display:grid;gap:2px;font-size:14px}
+.hist div{display:flex;justify-content:space-between;color:var(--mute)}
+.hist div b{color:var(--ink);font-weight:600}
+#hist{width:100%;height:34px;display:block}
+#hint{grid-column:1/-1;margin:0;color:var(--mute);font-size:14px;min-height:1.5em}
+@media(max-width:700px){.meters{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 14px}.hist{grid-column:1/-1}.m{font-size:13px}}
+@media(max-height:520px){.hist{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+</style>
+<script>
+/* Keep the screen awake while this page is open (Screen Wake Lock API); re-request on return and on any tap */
+(()=>{if(!('wakeLock' in navigator))return;let lock=null,busy=false;
+ const get=async()=>{if(lock||busy||document.visibilityState!=='visible')return;busy=true;
+  try{lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}catch(e){}busy=false};
+ document.addEventListener('visibilitychange',get);addEventListener('pointerdown',get,{passive:true});addEventListener('keydown',get);get()})();
+</script>
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <a class="back" href="./">‹ Guitar kit</a>
+    <h1>Clarity scope</h1>
+    <button id="listen" class="pri" type="button">Listen</button>
+    <button id="demo" type="button">Demo</button>
+    <label class="sens" title="Microphone sensitivity"><span>Sensitivity</span><input id="sens" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="Microphone sensitivity"></label>
+  </header>
+
+  <main class="stage" id="stage">
+    <canvas id="viz" role="img" aria-label="Chord, note and clarity visualizer"></canvas>
+    <div class="center dim" id="center">
+      <div id="chord">—</div>
+      <div id="kind">Ready</div>
+      <div id="note">Play a chord and let it ring</div>
+      <div class="clar"><span id="pct"></span><span id="word"></span></div>
+    </div>
+    <div id="demoCap" hidden></div>
+    <p id="msg" role="status">Press <b>Listen</b> and play, or hear the <b>Demo</b>. Space starts and stops.</p>
+    <p class="sr" aria-live="polite" id="live"></p>
+  </main>
+
+  <footer class="meters">
+    <div class="m" title="How much of the sound is clean, harmonic tone rather than buzz, scrape or noise"><b>Tone</b><output id="vP">–</output><span class="t"><i id="bP"></i></span></div>
+    <div class="m" title="How closely the strings agree in pitch. Out-of-tune strings beat against each other and sound sour"><b>Tuning</b><output id="vT">–</output><span class="t"><i id="bT"></i></span></div>
+    <div class="m" title="How long the sound rings before it dies away. A muted or damped string dies quickly"><b>Sustain</b><output id="vS">–</output><span class="t"><i id="bS"></i></span></div>
+    <div class="hist"><div><span>Clarity, last 20 s</span><span>Best <b id="best">–</b></span></div><canvas id="hist" aria-hidden="true"></canvas></div>
+    <p id="hint"></p>
+  </footer>
+</div>
+
+<script>
+{
+/*core*/
+const NOTES=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+const Q=[['',[0,4,7],1],['m',[0,3,7],1],['7',[0,4,7,10],.97],['maj7',[0,4,7,11],.96],['m7',[0,3,7,10],.96],['sus2',[0,2,7],.93],['sus4',[0,5,7],.93],['dim',[0,3,6],.9],['5',[0,7],.9]];
+const QM=Object.fromEntries(Q.map(q=>[q[0],q[1]]));
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+
+/** Radix-2 FFT with a Hann window; returns a function mapping samples to magnitudes. @param {number} n power of two */
+function makeFFT(n){const lv=Math.log2(n),rev=new Uint32Array(n);for(let i=0;i<n;i++){let r=0,x=i;for(let j=0;j<lv;j++){r=(r<<1)|(x&1);x>>=1}rev[i]=r}
+ const co=new Float64Array(n/2),si=new Float64Array(n/2);for(let i=0;i<n/2;i++){co[i]=Math.cos(2*Math.PI*i/n);si[i]=Math.sin(2*Math.PI*i/n)}
+ const win=new Float32Array(n);for(let i=0;i<n;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/(n-1));
+ const re=new Float64Array(n),im=new Float64Array(n),mag=new Float32Array(n/2);
+ return x=>{for(let i=0;i<n;i++){re[rev[i]]=(x[i]||0)*win[i];im[rev[i]]=0}
+  for(let size=2;size<=n;size<<=1){const h=size>>1,st=n/size;for(let i=0;i<n;i+=size){for(let j=0,k=0;j<h;j++,k+=st){const a=i+j,b=a+h,tr=re[b]*co[k]+im[b]*si[k],ti=im[b]*co[k]-re[b]*si[k];re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti}}}
+  for(let i=0;i<n/2;i++)mag[i]=Math.hypot(re[i],im[i]);return mag}}
+
+/** YIN pitch detector. Returns {f, ap} where ap is the aperiodicity (0 = perfectly periodic), or null. @param {Float32Array} b @param {number} sr */
+function pitchOf(b,sr){let x=b,n=b.length;
+ if(sr>32000){n=b.length>>1;x=new Float32Array(n);for(let i=0;i<n;i++)x[i]=(b[2*i]+b[2*i+1])/2;sr/=2}
+ const maxT=Math.min(Math.floor(sr/60),n>>1),minT=Math.max(2,Math.floor(sr/1400)),W=n-maxT;
+ const d=new Float32Array(maxT+2);
+ for(let tau=1;tau<=maxT+1;tau++){let s=0;for(let i=0;i<W;i++){const v=x[i]-x[i+tau];s+=v*v}d[tau]=s}
+ let run=0;d[0]=1;for(let tau=1;tau<=maxT+1;tau++){run+=d[tau];d[tau]=run?d[tau]*tau/run:1}
+ let T=-1;for(let tau=minT;tau<maxT;tau++){if(d[tau]<.15){while(tau+1<maxT&&d[tau+1]<d[tau])tau++;T=tau;break}}
+ if(T<0){let best=1;for(let tau=minT;tau<maxT;tau++)if(d[tau]<best){best=d[tau];T=tau}if(best>.5)return null}
+ const a=d[T-1],c=d[T],e=d[T+1],den=2*(2*c-e-a),p=den?T+(e-a)/den:T;
+ return{f:sr/p,ap:c}}
+
+/** A-weighting (power) per FFT bin, so noise where the ear is most sensitive counts most. Cached. */
+let awCache=null;
+function aWeights(n,df){if(awCache&&awCache.n===n&&awCache.df===df)return awCache.w;const w=new Float32Array(n);
+ const ra=f=>{const f2=f*f;return 148693636*f2*f2/((f2+424.36)*Math.sqrt((f2+11599.29)*(f2+544496.41))*(f2+148693636))},r1=ra(1000);
+ for(let i=0;i<n;i++){const v=ra(i*df)/r1;w[i]=v*v}awCache={n,df,w};return w}
+/**
+ * One analysis frame: chroma for chord naming, plus the raw ingredients of clarity.
+ * hnr: ear-weighted tone over noise (buzz, scrape, hiss), 70 Hz–5 kHz, in dB.
+ * funds: peaks that are fundamentals (not overtones of a lower peak), with their cents off equal temperament.
+ * @param {Float32Array} x samples @param {number} sr @param {Function} fft @param {number} a4 
+ */
+function analyze(x,sr,fft,a4){const N=x.length;let e=0;const tl=Math.min(N,4096);for(let i=N-tl;i<N;i++)e+=x[i]*x[i];const rms=Math.sqrt(e/tl);
+ const mag=fft(x),df=sr/N,lo=Math.max(2,Math.ceil(70/df)),hiC=Math.min(mag.length-3,Math.floor(1400/df)),hi=Math.min(mag.length-3,Math.floor(5000/df));
+ const aw=aWeights(mag.length,df);let mx=0,mxA=0,E=0;for(let i=lo;i<=hi;i++){const m=mag[i];E+=m*m*aw[i];if(m>mxA)mxA=m;if(i<=hiC&&m>mx)mx=m}
+ const c=new Float32Array(12),b=new Float32Array(12);if(!mx)return{rms,c:null,b,purity:0,hnr:0,funds:[]};
+ const pk=[];for(let i=lo;i<=hi;i++){const m=mag[i];if(m<mxA*.015||m<mag[i-1]||m<=mag[i+1])continue;
+  const a=mag[i-1],z=mag[i+1],dd=a-2*m+z,p=dd?.5*(a-z)/dd:0,f=(i+p)*df;let pe=0;for(let k=i-2;k<=i+2;k++)pe+=mag[k]*mag[k];
+  const midi=12*Math.log2(f/a4)+69,rn=Math.round(midi);pk.push({f,m,e:pe,midi,rn,dev:Math.abs(midi-rn),pc:((rn%12)+12)%12,harm:false})}
+ for(const p of pk)for(const r of pk){if(r.f>=p.f*.95)break;if(r.m<mxA*.04)continue;const h=p.f/r.f,k=Math.round(h);
+  if(k>=2&&k<=16&&Math.abs(1200*Math.log2(h/k))<12+k*1.5){p.harm=true;break}}
+ /* chroma for naming: peaks under 1.4 kHz, overtones that fake other notes are damped */
+ let tot=0,bass=null;
+ for(const q of pk){if(q.f>1400||q.m<mx*.05)continue;let w=Math.sqrt(q.m/mx);
+  for(const r of pk){if(r.f>=q.f)break;if(r.m<q.m*.3||r.f>1400)continue;const h=q.f/r.f;if([3,5,6].some(k=>Math.abs(h-k)<k*.02)){w*=.35;break}}
+  if(q.dev>.42)continue;w*=(1-q.dev)*(q.f<350?1:Math.sqrt(350/q.f));c[q.pc]+=w;tot+=w;
+  if(!bass&&q.f<300&&q.m>mx*.15)bass=q.pc+1}
+ if(bass)b[bass-1]=1;
+ const funds=pk.filter(p=>!p.harm&&p.dev<.45&&p.f<1500&&p.m>=mxA*.08).map(p=>({f:p.f,m:p.m,pc:p.pc,midi:p.rn,cents:(p.midi-p.rn)*100}));
+ /* tone: the noise floor is read from the valleys between partials (30th percentile per band; for noise that is ~0.36 of the mean),
+    then ear-weighted tonal energy over noise energy gives a harmonics-to-noise ratio in dB */
+ let Nn=0;for(let b0=lo;b0<=hi;){const b1=Math.min(hi,Math.max(b0+11,Math.round(b0*1.26)));const v=[];let wsum=0;for(let i=b0;i<=b1;i++){v.push(mag[i]*mag[i]);wsum+=aw[i]}
+  v.sort((p,q)=>p-q);Nn+=v[Math.floor(v.length*.3)]/.357*wsum;b0=b1+1}
+ Nn=Math.min(Nn,E);const hnr=10*Math.log10((E-Nn+E*1e-4)/(Nn+E*1e-6));
+ return{rms,c:tot?c:null,b,purity:E?(E-Nn)/E:0,hnr,funds}}
+
+/** Best chord for a smoothed chroma vector. @param {Float32Array} s @param {Float32Array} sb */
+function identify(s,sb){let n=0;for(const v of s)n+=v*v;n=Math.sqrt(n)||1;let bp=-1,bm=.25;for(let i=0;i<12;i++)if(sb[i]>bm){bm=sb[i];bp=i}
+ let best={score:-1};for(let r=0;r<12;r++)for(const[q,iv,pr]of Q){let d=0;for(const i of iv)d+=s[(r+i)%12];const sc=d/(n*Math.sqrt(iv.length))*pr+(bp===r?.04:0);if(sc>best.score)best={root:r,q,score:sc,name:NOTES[r]+q}}
+ return best}
+
+/** Tuning score from fundamentals: for a chord, how tightly the strings agree; for one note, how close it is to pitch. */
+function tuningOf(funds){if(!funds.length)return null;let W=0,mu=0;for(const p of funds){W+=p.m;mu+=p.m*p.cents}mu/=W;
+ if(funds.length===1)return{score:clamp(1-(Math.abs(mu)-3)/27),spread:Math.abs(mu),mean:mu,single:true};
+ let v=0;for(const p of funds)v+=p.m*(p.cents-mu)**2;const sd=Math.sqrt(v/W);
+ return{score:clamp(1-(sd-3)/19),spread:sd,mean:mu,single:false}}
+
+/* demo guitar: additive plucked strings, exactly in tune unless detuned on purpose */
+const TUNE=[40,45,50,55,59,64];
+/** @param {Float32Array} out @param {number} sr @param {number} t0 start sample @param {number} midi @param {object} o {cents, amp, tau, buzz, len} */
+function pluckAdd(out,sr,t0,midi,o){const f=440*2**((midi-69)/12+(o.cents||0)/1200),len=Math.min(out.length-t0,Math.floor(sr*(o.len||3))),amp=o.amp||.12,tau=o.tau||2.4,pos=.18;
+ const K=Math.min(14,Math.floor(5000/f));const ph=[],w=[],dk=[];for(let k=1;k<=K;k++){ph.push(Math.random()*6.28);w.push(Math.abs(Math.sin(Math.PI*k*pos))/k);dk.push(1/(tau/(1+.35*(k-1))))}
+ const B=.00012;let seed=1+Math.floor(Math.random()*9999);const rnd=()=>(seed=(seed*16807)%2147483647)/1073741823.5-1;let prevN=0;
+ for(let n=0;n<len;n++){const t=n/sr;let v=0;for(let k=1;k<=K;k++){const fk=f*k*Math.sqrt(1+B*k*k);v+=w[k-1]*Math.exp(-t*dk[k-1])*Math.sin(2*Math.PI*fk*t+ph[k-1])}
+  const env=Math.min(1,t/.003)*(n>len-400?(len-n)/400:1);let s=v*env;
+  if(o.buzz){const r=rnd(),hp=r-prevN;prevN=r;s+=o.buzz*hp*Math.exp(-t/(tau*.6))*Math.max(0,Math.sin(2*Math.PI*f*t))}
+  if(t<.025)s+=rnd()*.25*(1-t/.025);out[t0+n]+=s*amp}}
+/** Build the demo track. Returns {data, caps:[{t, text}]} */
+function demoTrack(sr){const segs=[
+  ['G, in tune',[3,2,0,0,0,3],{}],
+  ['G, two strings out of tune',[3,2,0,0,0,3],{det:[0,0,-14,0,26,0]}],
+  ['C, fret buzz',[-1,3,2,0,1,0],{buzz:.9}],
+  ['Am, damped strings',[-1,0,2,2,1,0],{tau:.18}],
+  ['Single note A',[-1,0,-1,-1,-1,-1],{}],
+  ['Em, in tune',[0,2,2,0,0,0],{}]],L=3.4,out=new Float32Array(Math.ceil(sr*(segs.length*L+.5))),caps=[];
+ segs.forEach(([cap,sh,o],k)=>{caps.push({t:k*L,text:cap});sh.forEach((fr,s)=>{if(fr<0)return;
+  pluckAdd(out,sr,Math.floor(sr*(k*L+.016*s)),TUNE[s]+fr,{cents:o.det?o.det[s]:0,tau:o.tau||2.6,buzz:o.buzz,len:L-.05,amp:.11})})});
+ return{data:out,caps}}
+/*endcore*/
+
+const $=id=>document.getElementById(id);
+const fifthHue=pc=>((pc*7)%12)*30+15;
+const QNAME={'':'major','m':'minor','7':'dominant 7th','maj7':'major 7th','m7':'minor 7th','sus2':'sus 2','sus4':'sus 4','dim':'diminished','5':'power chord'};
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+const S={sens:.5,a4:440};try{Object.assign(S,JSON.parse(localStorage.getItem('clarityscope')||'{}'))}catch(e){}
+$('sens').value=S.sens;
+const gateDb=()=>-30-S.sens*36; /* sensitivity 0..1 maps to a -30..-66 dB gate */
+
+/* ---------- state ---------- */
+let ctx=null,an=null,buf=null,fft=null,mic=null,demoSrc=null,demoCaps=null,demoT0=0,anaTimer=0,raf=0;
+const st={sound:false,quietMs:0,s:new Float32Array(12),sb:new Float32Array(12),chord:null,cand:null,candMs:0,single:false,
+ note:null,P:null,T:null,Sus:null,ring:null,clar:null,shown:0,best:0,level:0,period:0,tun:null,
+ db:[],onsetT:-1,hist:[]};
+const HIST_S=20;
+
+function word(c){return c>=.85?'Crystal clear':c>=.7?'Clear':c>=.55?'A little muddy':c>=.4?'Muddy':'Unclear'}
+function hueOf(c){return 8+165*Math.pow(clamp(c),1.3)}
+
+/* ---------- analysis tick ---------- */
+function tick(){if(!an)return;an.getFloatTimeDomainData(buf);const sr=ctx.sampleRate,now=performance.now()/1000;
+ const fr=analyze(buf,sr,fft,S.a4),db=20*Math.log10(fr.rms+1e-9);
+ st.level=clamp((db-gateDb())/30);
+ /* sustain: decay slope since the last onset */
+ st.db.push({t:now,db});while(st.db.length&&st.db[0].t<now-3)st.db.shift();
+ const recent=st.db.filter(p=>p.t>now-.15&&p.t<now);const mn=recent.length?Math.min(...recent.map(p=>p.db)):-200;
+ if(db>gateDb()&&(db-mn>8||!st.sound)){st.onsetT=now;st.Sus=null;st.ring=null}
+ if(db<gateDb()||!fr.c){st.quietMs+=60;for(let i=0;i<12;i++){st.s[i]*=.7;st.sb[i]*=.7}
+  /* a strum that dies within a second never gets a slope fit: score it on how fast it fell to the gate */
+  if(st.sound&&st.ring==null&&st.onsetT>0&&now-st.onsetT<1.5&&st.clar!=null){const pk=Math.max(...st.db.filter(q=>q.t>=st.onsetT).map(q=>q.db));
+   const rate=(pk-db)/Math.max(.06,now-st.onsetT);st.ring=Math.min(12,30/Math.max(2.5,rate));st.Sus=clamp((st.ring-.5)/3.5);mix()}
+  if(st.quietMs>350)st.sound=false;pushHist(null);return}
+ st.quietMs=0;st.sound=true;
+ /* chroma and chord */
+ let m=0;for(const v of fr.c)m=Math.max(m,v);for(let i=0;i<12;i++){st.s[i]=.55*st.s[i]+.45*fr.c[i]/m;st.sb[i]=.7*st.sb[i]+.3*fr.b[i]}
+ let sm=0;for(const v of st.s)sm=Math.max(sm,v);const second=[...st.s].sort((a,b)=>b-a)[1]/(sm||1);
+ const tailN=Math.min(buf.length,4096),p=pitchOf(buf.subarray(buf.length-tailN),sr);
+ /* one note: nothing else in the chroma, or a strongly periodic wave with little else */
+ const g=identify(st.s,st.sb);const single=second<.3||(!!p&&p.ap<.15&&second<.45);
+ const label=single?'note':g.score>=.72?g.name:null;
+ if(label){if(st.cand!==label){st.cand=label;st.candMs=0}st.candMs+=60;
+  if(st.candMs>=180||!st.chord){st.single=single;st.chord=single?{root:st.s.indexOf(sm),q:'',name:NOTES[st.s.indexOf(sm)]}:g}}
+ /* note: one note uses YIN; a chord shows its lowest fundamental */
+ let nf=null;if(single&&p&&p.ap<.3)nf=p.f;else{const lowF=fr.funds.filter(q=>q.m>0).sort((a,b)=>a.f-b.f).find(q=>q.f<450);if(lowF)nf=lowF.f;else if(p&&p.ap<.3)nf=p.f}
+ if(nf){const mi=12*Math.log2(nf/S.a4)+69,rn=Math.round(mi);st.note={midi:rn,cents:(mi-rn)*100};st.period=sr/nf}
+ /* clarity parts */
+ /* tone: 26 dB of harmonics over noise counts as fully clean, 8 dB as nothing */
+ let pur=clamp((fr.hnr-8)/18);if(single&&p)pur=.7*pur+.3*clamp(1-(p.ap-.03)/.3);
+ st.P=st.P==null?pur:.8*st.P+.2*pur;
+ const tu=tuningOf(single&&nf?[{m:1,cents:st.note.cents}]:fr.funds);if(tu){st.tun=tu;st.T=st.T==null?tu.score:.8*st.T+.2*tu.score}
+ if(st.onsetT>0&&now-st.onsetT>.3){const pts=st.db.filter(q=>q.t>st.onsetT+.25&&q.db>gateDb());
+  if(pts.length>=6&&pts[pts.length-1].t-pts[0].t>.3){let mt=0,md=0;for(const q of pts){mt+=q.t;md+=q.db}mt/=pts.length;md/=pts.length;let nu=0,de=0;for(const q of pts){nu+=(q.t-mt)*(q.db-md);de+=(q.t-mt)**2}
+   const slope=de?nu/de:0,ring=Math.min(12,30/Math.max(2.5,-slope));st.ring=ring;const sc=clamp((ring-.5)/3.5);st.Sus=st.Sus==null?sc:.75*st.Sus+.25*sc}}
+ mix();if(st.clar!=null){st.best=Math.max(st.best,st.clar);pushHist(st.clar)}
+}
+/* clarity: half the weighted mean of tone, tuning and sustain, half the weakest of them, since one bad part spoils the sound */
+function mix(){const parts=[[st.P,.5],[st.T,.35],[st.Sus,.15]].filter(x=>x[0]!=null);if(!parts.length)return;let W=0,C=0,mn=1;for(const[v,w]of parts){C+=v*w;W+=w;mn=Math.min(mn,v)}
+ st.clar=.5*C/W+.5*mn}
+function pushHist(v){const now=performance.now()/1000;st.hist.push({t:now,v});while(st.hist.length&&st.hist[0].t<now-HIST_S)st.hist.shift()}
+
+/* ---------- text readouts ---------- */
+let lastLive='',lastLiveT=0;
+function setText(id,t){const el=$(id);if(el.textContent!==t)el.textContent=t}
+function updateText(){const c=st.chord,center=$('center');center.classList.toggle('dim',!st.sound);
+ if(c){setText('chord',c.name);const len=c.name.length,fs=Math.min(R*.62,R*1.5/(Math.max(1.6,len)*.56));center.style.setProperty('--fs',fs+'px');
+  setText('kind',st.single?'single note':QNAME[c.q]+' chord')}
+ if(st.note){const n=st.note,oc=Math.floor(n.midi/12)-1,ce=Math.round(n.cents);
+  const html=`${st.single?'':'Bass '}${NOTES[((n.midi%12)+12)%12]}${oc}<small>${ce>0?'+':''}${ce}¢</small>`;if($('note').innerHTML!==html)$('note').innerHTML=html}
+ if(st.clar!=null){setText('pct',Math.round(st.clar*100)+'%');setText('word',word(st.clar));$('pct').style.color=`hsl(${hueOf(st.clar)} 80% 62%)`}
+ const fmt=v=>v==null?'–':Math.round(v*100)+'%';
+ setText('vP',fmt(st.P));setText('vT',st.tun?(st.tun.single?`${Math.round(st.tun.mean)>0?'+':''}${Math.round(st.tun.mean)}¢`:`±${Math.round(st.tun.spread)}¢`):'–');setText('vS',st.ring?`${st.ring.toFixed(1)} s`:'–');
+ for(const[id,v]of[['bP',st.P],['bT',st.T],['bS',st.Sus]]){const el=$(id);el.style.width=(v==null?0:v*100)+'%';el.style.background=v==null?'':`hsl(${hueOf(v)} 75% 58%)`}
+ setText('best',st.best?Math.round(st.best*100)+'%':'–');
+ /* the weakest part gets a hint */
+ let hint='';if(st.clar!=null&&st.clar<.82){const ws=[['P',st.P],['T',st.T],['S',st.Sus]].filter(x=>x[1]!=null).sort((a,b)=>a[1]-b[1])[0];
+  if(ws&&ws[1]<.75)hint={P:'Some buzz or noise in the sound: press just behind the fret, firmly, and check no finger is touching a neighbouring string.',
+   T:st.tun&&st.tun.single?`This note is ${Math.round(Math.abs(st.tun.mean))} cents ${st.tun.mean<0?'flat':'sharp'}: tune ${st.tun.mean<0?'up':'down'} or press more lightly.`:`The strings disagree by about ${Math.round(st.tun?st.tun.spread:0)} cents, so they beat against each other: check your tuning.`,
+   S:'Notes die away quickly: a string is being damped, often by the underside of a finger.'}[ws[0]]}
+ else if(st.clar!=null&&st.sound)hint='Rings clean. Try keeping it this clear as you change chords.';
+ setText('hint',hint);
+ const now=performance.now();if(st.sound&&c&&st.clar!=null&&now-lastLiveT>2500){const t=`${c.name}${st.single?'':' '+QNAME[c.q]}, ${Math.round(st.clar*100)} percent, ${word(st.clar)}`;if(t!==lastLive){$('live').textContent=t;lastLive=t;lastLiveT=now}}
+ if(demoCaps){const t=ctx.currentTime-demoT0;let cap=null;for(const k of demoCaps)if(t>=k.t)cap=k.text;$('demoCap').textContent=cap?'Demo · '+cap:'';$('demoCap').hidden=!cap}}
+
+/* ---------- drawing ---------- */
+const cv=$('viz'),g2=cv.getContext('2d'),hc=$('hist'),h2=hc.getContext('2d');
+let W=0,H=0,R=100,CX=0,CY=0,dpr=1;
+function resize(){dpr=Math.min(2,devicePixelRatio||1);const r=$('stage').getBoundingClientRect();W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;
+ CX=W/2;CY=H/2;R=Math.max(60,Math.min(W,H-40)/2/1.62);const c=$('center').style;
+ c.setProperty('--R',R+'px');c.setProperty('--cx',CX+'px');c.setProperty('--cy',CY+'px');
+ const hr=hc.getBoundingClientRect();hc.width=hr.width*dpr;hc.height=hr.height*dpr}
+const disp={chroma:new Float32Array(12),clar:0,level:0,hue:30};
+function draw(){raf=requestAnimationFrame(draw);updateText();
+ const k=RM.matches?1:.18;for(let i=0;i<12;i++)disp.chroma[i]+=(st.s[i]-disp.chroma[i])*k;
+ disp.clar+=((st.clar||0)-disp.clar)*k*.6;disp.level+=((st.sound?st.level:0)-disp.level)*k;
+ const tgtHue=st.chord?fifthHue(st.chord.root):30;let dh=tgtHue-disp.hue;if(dh>180)dh-=360;if(dh<-180)dh+=360;disp.hue=(disp.hue+dh*k*.5+360)%360;
+ const c=g2;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+ /* glow */
+ const gl=c.createRadialGradient(CX,CY,R*.2,CX,CY,R*1.9);gl.addColorStop(0,`hsla(${disp.hue},70%,45%,${.08+.22*disp.level*(.4+.6*disp.clar)})`);gl.addColorStop(1,'hsla(0,0%,0%,0)');c.fillStyle=gl;c.fillRect(0,0,W,H);
+ /* pitch-class petals, C at top, coloured around the circle of fifths */
+ let mx=0;for(const v of disp.chroma)mx=Math.max(mx,v);
+ const tones=st.chord?(st.single?new Set([st.chord.root]):new Set(QM[st.chord.q].map(i=>(st.chord.root+i)%12))):new Set();
+ c.textAlign='center';c.textBaseline='middle';c.font=`600 ${Math.max(11,R*.075)}px Barlow,sans-serif`;
+ for(let pc=0;pc<12;pc++){const a=pc/12*Math.PI*2-Math.PI/2,v=mx?disp.chroma[pc]/mx:0,on=tones.has(pc),r0=R*1.1,r1=r0+R*(.03+.3*v*Math.max(.25,disp.level)),hw=Math.PI/12*.72;
+  c.beginPath();c.arc(CX,CY,r0,a-hw,a+hw);c.arc(CX,CY,r1,a+hw,a-hw,true);c.closePath();
+  c.fillStyle=`hsla(${fifthHue(pc)},75%,${on?62:50}%,${on?.95:.22+.3*v})`;c.fill();
+  c.fillStyle=on?'#f6ece0':'#f6ece066';c.fillText(NOTES[pc],CX+Math.cos(a)*R*1.52,CY+Math.sin(a)*R*1.52)}
+ /* clarity ring: track, then an arc filled to the clarity score */
+ const lw=Math.max(6,R*.055);c.lineCap='round';c.lineWidth=lw;c.strokeStyle='#ffffff14';c.beginPath();c.arc(CX,CY,R,0,Math.PI*2);c.stroke();
+ if(st.clar!=null){const col=`hsl(${hueOf(disp.clar)},80%,${st.sound?60:42}%)`;c.strokeStyle=col;if(!RM.matches){c.shadowColor=col;c.shadowBlur=R*.12*disp.level}
+  c.beginPath();c.arc(CX,CY,R,-Math.PI/2,-Math.PI/2+Math.PI*2*clamp(disp.clar,.002,1));c.stroke();c.shadowBlur=0;
+  /* tick marks at 40/55/70/85 */
+  c.lineWidth=2;c.strokeStyle='#0b0907';for(const t of[.4,.55,.7,.85]){const a=-Math.PI/2+t*Math.PI*2;c.beginPath();c.moveTo(CX+Math.cos(a)*(R-lw/2),CY+Math.sin(a)*(R-lw/2));c.lineTo(CX+Math.cos(a)*(R+lw/2),CY+Math.sin(a)*(R+lw/2));c.stroke()}}
+ /* waveform halo: whole periods of the live signal wrapped round the circle, so a clean tone draws a steady, even pattern */
+ if(an&&disp.level>.02){an.getFloatTimeDomainData(buf);const P=st.period>8?st.period:400,cyc=clamp(Math.round(4800/P),3,10),L=Math.min(buf.length-2,Math.round(P*cyc));
+  let s0=buf.length-L-1;const lim=Math.max(0,s0-Math.round(P)-2);while(s0>lim&&!(buf[s0-1]<0&&buf[s0]>=0))s0--;
+  let pk=1e-6;for(let i=0;i<L;i++)pk=Math.max(pk,Math.abs(buf[s0+i]));
+  const amp=R*.07*Math.min(1,disp.level*1.6),rb=R*.86;c.beginPath();
+  for(let i=0;i<=L;i+=Math.max(1,Math.floor(L/720))){const a=i/L*Math.PI*2-Math.PI/2,r=rb+buf[s0+Math.min(i,L-1)]/pk*amp;const x=CX+Math.cos(a)*r,y=CY+Math.sin(a)*r;i?c.lineTo(x,y):c.moveTo(x,y)}
+  c.closePath();c.lineWidth=1.6;c.strokeStyle=`hsla(${disp.hue},80%,72%,${.25+.6*disp.level})`;c.stroke()}
+ else{c.lineWidth=1;c.strokeStyle='#ffffff18';c.beginPath();c.arc(CX,CY,R*.86,0,Math.PI*2);c.stroke()}
+ drawHist()}
+function drawHist(){const w=hc.width,h=hc.height;h2.clearRect(0,0,w,h);if(!w)return;const now=performance.now()/1000;
+ h2.fillStyle='#ffffff10';h2.fillRect(0,0,w,h);h2.lineWidth=2*dpr;let prev=null;
+ for(const p of st.hist){if(p.v==null){prev=null;continue}const x=(1-(now-p.t)/HIST_S)*w,y=h-p.v*h;
+  if(prev){h2.strokeStyle=`hsl(${hueOf(p.v)},75%,58%)`;h2.beginPath();h2.moveTo(prev[0],prev[1]);h2.lineTo(x,y);h2.stroke()}prev=[x,y]}}
+
+/* ---------- audio sources ---------- */
+function ensureCtx(){if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)()}const r=ctx.resume();
+ if(!an){an=ctx.createAnalyser();an.fftSize=8192;an.smoothingTimeConstant=0;buf=new Float32Array(an.fftSize);fft=makeFFT(an.fftSize)}return r}
+function startTick(){if(!anaTimer)anaTimer=setInterval(tick,60)}
+function stopTick(){clearInterval(anaTimer);anaTimer=0;st.sound=false}
+function reset(){Object.assign(st,{chord:null,cand:null,note:null,P:null,T:null,Sus:null,ring:null,clar:null,tun:null,onsetT:-1,db:[],hist:[],best:0,sound:false});st.s.fill(0);st.sb.fill(0);
+ setText('chord','—');setText('kind','Listening');setText('note','Play a chord and let it ring');setText('pct','');setText('word','');$('center').style.setProperty('--fs',R*.62+'px')}
+async function listen(){if(mic){stopMic();return}stopDemo();
+ /* iOS Safari: create and resume the AudioContext inside the tap, before any await */
+ const resumed=ensureCtx();let stream;
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+ catch(e){$('msg').innerHTML='<b>The microphone is blocked here.</b> Allow it in the address bar, or try the Demo.';$('msg').hidden=false;return}
+ try{await resumed}catch(e){}
+ const src=ctx.createMediaStreamSource(stream);src.connect(an);mic={stream,src};reset();startTick();
+ $('listen').textContent='Stop';$('listen').classList.add('on');$('msg').hidden=true}
+function stopMic(){if(!mic)return;mic.src.disconnect();mic.stream.getTracks().forEach(t=>t.stop());mic=null;stopTick();
+ $('listen').textContent='Listen';$('listen').classList.remove('on');$('msg').innerHTML='Stopped. Press <b>Listen</b> to carry on.';$('msg').hidden=false}
+function demo(){if(demoSrc){stopDemo();return}stopMic();ensureCtx();
+ const sr=ctx.sampleRate,{data,caps}=demoTrack(sr),b=ctx.createBuffer(1,data.length,sr);b.getChannelData(0).set(data);
+ const s=ctx.createBufferSource();s.buffer=b;s.connect(an);s.connect(ctx.destination);demoT0=ctx.currentTime+.05;s.start(demoT0);demoSrc=s;demoCaps=caps;
+ s.onended=()=>{if(demoSrc===s)stopDemo()};reset();startTick();$('demo').textContent='Stop demo';$('msg').hidden=true}
+function stopDemo(){if(!demoSrc)return;const s=demoSrc;demoSrc=null;demoCaps=null;try{s.stop()}catch(e){}s.disconnect();stopTick();$('demo').textContent='Demo';$('demoCap').hidden=true;
+ $('msg').innerHTML='Press <b>Listen</b> and play your guitar.';$('msg').hidden=false}
+
+/* ---------- events ---------- */
+$('listen').addEventListener('click',listen);
+$('demo').addEventListener('click',demo);
+$('sens').addEventListener('input',e=>{S.sens=+e.target.value;try{localStorage.setItem('clarityscope',JSON.stringify({sens:S.sens}))}catch(_){}});
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.target.closest('button,input,a')){e.preventDefault();listen()}});
+addEventListener('resize',resize);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAnimationFrame(raf);else{cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)}});
+resize();$('center').style.setProperty('--fs',R*.62+'px');raf=requestAnimationFrame(draw);
+}
+</script>
+</body>
+</html>
