@@ -2,24 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Fish Tank — Personaelit</title>
+    <link rel="stylesheet" href="/assets/kit/kit.css" />
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body { height: 100%; overflow: hidden; background: #001122; }
-    canvas { display: block; width: 100vw; height: 100vh; }
-
-    #back {
-      position: fixed;
-      top: 14px; left: 16px;
-      color: rgba(255,255,255,0.4);
-      text-decoration: none;
-      font: 13px/1 system-ui, sans-serif;
-      letter-spacing: 0.03em;
-      z-index: 10;
-      transition: color 0.2s;
-    }
-    #back:hover { color: rgba(255,255,255,0.9); }
+    canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; }
 
     #title {
       position: fixed;
@@ -41,7 +30,6 @@
   </style>
 </head>
 <body>
-  <a href="/" id="back">← back</a>
   <div id="title">🐠 fish tank</div>
   <canvas id="tank"></canvas>
 
@@ -416,5 +404,6 @@ function loop(ts) {
 
 requestAnimationFrame(ts => { lastTs = ts; loop(ts); });
 </script>
+<script type="module" src="/assets/kit/kit.js"></script>
 </body>
 </html>

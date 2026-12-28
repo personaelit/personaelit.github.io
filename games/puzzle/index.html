@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Seven Levels</title>
+    <link rel="stylesheet" href="/assets/kit/kit.css" />
   <style>
     :root{
       --bg:#0b0d12;
@@ -29,14 +30,14 @@
     .screen{
       position:fixed; inset:0;
       display:none;
-      align-items:center;
-      justify-content:center;
-      padding:24px;
+      padding:64px 24px;
+      overflow:auto; /* short screens scroll instead of clipping the card */
     }
     .screen.active{display:flex}
 
     .card{
       width:min(720px, 100%);
+      margin:auto;
       background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.05));
       border:1px solid var(--border);
       border-radius: var(--radius);
@@ -771,5 +772,6 @@
     // (after layout)
     requestAnimationFrame(()=> resetDot());
   </script>
+<script type="module" src="/assets/kit/kit.js"></script>
 </body>
 </html>

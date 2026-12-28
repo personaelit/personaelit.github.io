@@ -33,7 +33,9 @@ header {
   color: #7b8cde;
   text-decoration: none;
   font-size: 0.9rem;
-  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   white-space: nowrap;
 }
 
@@ -69,6 +71,10 @@ h1 {
   cursor: pointer;
   font-size: 0.9rem;
   transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+@media (pointer: coarse) {
+  #controls button { min-height: 44px; }
 }
 
 #controls button:hover {

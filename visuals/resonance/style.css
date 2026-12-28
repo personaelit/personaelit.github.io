@@ -143,6 +143,29 @@ canvas { display: block; width: 100%; height: 100%; }
   .btn { padding: 8px 11px; }
 }
 
+@media (pointer: coarse) {
+  .btn, .chip, .field select { min-height: 44px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; }
+  .btn.icon { width: 44px; }
+  .slider input, .field input[type="range"] { height: 44px; }
+  .field select { font-size: 16px; }
+  .check { min-height: 44px; }
+}
+
+/* Phones: let the bar wrap instead of running off both edges */
+@media (max-width: 560px) {
+  .controls { flex-wrap: wrap; justify-content: center; width: max-content; border-radius: 24px; }
+  .readout { bottom: calc(136px + env(safe-area-inset-bottom)); }
+  .panel { bottom: calc(124px + env(safe-area-inset-bottom)); max-height: calc(100vh - 150px); max-height: calc(100dvh - 150px); }
+}
+
+/* Phones held sideways: keep the intro clear of the bar */
+@media (max-height: 500px) {
+  .intro { top: 8px; transform: translateX(-50%); padding: 14px 20px; max-height: calc(100vh - 90px); max-height: calc(100dvh - 90px); overflow: auto; }
+  .intro h1 { font-size: 24px; }
+  .intro p { margin-bottom: 10px; }
+}
+
 /* Overlay: the note wheel and centre glow, kept off the painting */
 #overlay {
   position: absolute;

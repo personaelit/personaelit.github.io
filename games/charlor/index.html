@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="title" content="Charlor — Zero-Player Char+Color Grid" />
     <meta name="description"
         content="Charlor is a zero-player grid toy where colored characters write into line/column cells and trigger match rules that spread, tint, and disable neighbors." />
@@ -23,6 +23,7 @@
     <meta name="twitter:title" content="Charlor — Zero-Player Char+Color Grid" />
     <meta name="twitter:description"
         content="Zero-player, char+color collisions on a line/column grid. Mesmerizing heat-death or endless play with decay—your call." />
+    <link rel="stylesheet" href="/assets/kit/kit.css" />
     <style>
         :root {
             --bg: #0b0f14;
@@ -48,6 +49,7 @@
             position: relative;
             width: 100vw;
             height: 100vh;
+            height: 100dvh;
             margin: 0;
             white-space: pre;
             /* keep line breaks, but we position chars absolutely */
@@ -81,8 +83,9 @@
         /* Default (desktop/tablet) HUD at top-left */
         .hud {
             position: fixed;
-            top: 10px;
-            left: 10px;
+            top: 12px;
+            left: 60px;
+            /* clears the back link */
             right: auto;
             bottom: auto;
             background: rgba(20, 26, 33, 0.7);
@@ -98,7 +101,7 @@
         @media (max-width: 768px) {
             .hud {
                 top: auto;
-                bottom: 10px;
+                bottom: calc(10px + env(safe-area-inset-bottom, 0px));
                 left: 50%;
                 right: auto;
                 transform: translateX(-50%);
@@ -129,10 +132,10 @@
 
         .about-btn {
             position: fixed;
-            top: 10px;
-            right: 10px;
-            width: 32px;
-            height: 32px;
+            top: calc(12px + env(safe-area-inset-top, 0px));
+            right: calc(12px + env(safe-area-inset-right, 0px));
+            width: var(--pk-tap);
+            height: var(--pk-tap);
             border-radius: 8px;
             border: 1px solid rgba(255, 255, 255, 0.15);
             background: rgba(20, 26, 33, 0.7);
@@ -171,6 +174,7 @@
             transform: translate(-50%, -50%);
             width: min(720px, 92vw);
             max-height: 80vh;
+            max-height: 80dvh;
             overflow: auto;
             background: rgba(20, 26, 33, 0.9);
             border: 1px solid rgba(255, 255, 255, 0.12);
@@ -207,6 +211,8 @@
             border: 1px solid rgba(255, 255, 255, 0.18);
             border-radius: 8px;
             cursor: pointer;
+            min-width: var(--pk-tap);
+            min-height: var(--pk-tap);
             padding: 4px 10px;
         }
 
@@ -715,6 +721,7 @@
 
         })();
     </script>
+<script type="module" src="/assets/kit/kit.js"></script>
 </body>
 
 </html>

@@ -6,7 +6,8 @@
     bottom: 0;
     width: 100%;
     margin: 0 auto;
-    padding: 10px;
+    box-sizing: border-box;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
     text-align: center;
     max-height: 180px;
     background-color: rgba(0, 0, 0, .2);
@@ -81,5 +82,13 @@
     100% {
         filter: brightness(1) drop-shadow(0 0 16px rgba(255, 0, 255, 0.3));
         transform: scale(1);
+    }
+}
+
+/* Finger-sized buttons on touch screens */
+@media (pointer: coarse) {
+    .zen-container .zen-control {
+        min-width: 44px;
+        min-height: 44px;
     }
 }
