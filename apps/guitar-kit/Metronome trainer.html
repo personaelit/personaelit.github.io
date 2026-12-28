@@ -600,14 +600,17 @@ function heroHit(c,off,src,b){
 function tap(pt){if(!running){start();return}score(heard(pt)-S.cal/1000,beats,'tap',.5)}
 
 /* microphone */
+/* Onset detector. e is the energy of the sample-to-sample difference, which favors pick attack over ring and hum
+   but is tiny for guitar pitches (a clearly visible strum can be under 1e-5). So the fixed floor is very low, and
+   nf, a running estimate of the room's own noise (falls fast, rises slowly), keeps hiss from triggering. */
 const WK=`class O extends AudioWorkletProcessor{
-constructor(){super();this.avg=1e-6;this.prev=0;this.last=-1;this.floor=5e-5;this.ratio=4;this.ref=.08;this.p=null;this.lv=0;this.ln=0;this.port.onmessage=e=>Object.assign(this,e.data)}
+constructor(){super();this.avg=1e-6;this.sm=0;this.nf=0;this.gate=12;this.prev=0;this.last=-1;this.floor=5e-5;this.ratio=4;this.ref=.08;this.p=null;this.lv=0;this.ln=0;this.port.onmessage=e=>Object.assign(this,e.data)}
 process(inp,out){const ch=inp[0]&&inp[0][0];if(!ch)return true;const W=32,sr=sampleRate;
 for(let s=0;s<ch.length;s+=W){let e=0,r=0,k=0;for(let i=s;i<s+W&&i<ch.length;i++,k++){const d=ch[i]-this.prev;this.prev=ch[i];e+=d*d;r+=ch[i]*ch[i]}e/=k;r/=k;
 const t=currentTime+s/sr;if(r>this.lv)this.lv=r;
 if(this.p){if(e>this.p.e)this.p.e=e;if(--this.p.n<=0){this.port.postMessage({o:this.p.t,e:this.p.e});this.p=null}}
-else if(e>this.floor&&e>this.avg*this.ratio&&t-this.last>this.ref){this.last=t;this.p={t,e,n:Math.ceil(.015*sr/W)}}
-this.avg+=(e-this.avg)*.004}
+else if(e>this.floor&&e>this.nf*this.gate&&e>this.avg*this.ratio&&t-this.last>this.ref){this.last=t;this.p={t,e,n:Math.ceil(.015*sr/W)}}
+this.avg+=(e-this.avg)*.004;this.sm+=(e-this.sm)*.02;this.nf+=(this.sm-this.nf)*(this.sm<this.nf?.02:.0001)}
 this.ln+=ch.length;if(this.ln>=sr*.012){this.port.postMessage({l:this.lv,t:currentTime});this.lv=0;this.ln=0}
 return true}}
 registerProcessor('onset',O);`;
@@ -616,7 +619,7 @@ const micMsg=s=>$('micmsg').textContent=s;
 const estLat=()=>Math.round(((ctx&&(ctx.outputLatency||ctx.baseLatency))||.01)*1000+inLat*1000);
 const micLatSec=()=>(S.micLat!=null?S.micLat:estLat())/1000;
 function showMicLat(){const v=S.micLat!=null?S.micLat:estLat();$('mlat').value=v;$('mlatv').textContent=S.micLat!=null?v+' ms':`auto (${v} ms)`}
-function sendParams(){if(!mic)return;const tick=60/(running?cur:S.bpm)/S.sub;mic.node.port.postMessage({floor:10**(-2-(S.sens-1)*.45),ratio:4,ref:Math.max(.05,Math.min(.12,tick*.6))})}
+function sendParams(){if(!mic)return;const tick=60/(running?cur:S.bpm)/S.sub;mic.node.port.postMessage({floor:10**(-4-(S.sens-1)*.45),gate:13-S.sens,ratio:4,ref:Math.max(.05,Math.min(.12,tick*.6))})}
 function micUI(st){
  const b=$('micbtn');b.classList.toggle('on',st==='on');b.setAttribute('aria-pressed',st==='on');
  $('micst').textContent=st==='on'?'Listening':st==='busy'?'Starting…':'Listen';if(st!=='on')b.style.setProperty('--lv','0');
@@ -660,7 +663,11 @@ function micOnset(t,e){
   return;
  }
  const L=micLatSec();
- if(S.bleed&&S.clickLvl&&S.micLat!=null)for(const g of grid)if(!g.m&&Math.abs(t-(g.t+L))<.015&&e<S.clickLvl*3)return;
+ /* drop the click itself, but only at about the loudness it was calibrated at: with headphones on, a softer sound is a strum */
+ if(S.bleed&&S.clickLvl&&S.micLat!=null){
+  const ck=S.clickLvl*(S.vol/(S.clickVol||S.vol||1))**2;
+  for(const g of grid)if(!g.m&&Math.abs(t-(g.t+L))<.015&&e<ck*3&&e>ck/12)return;
+ }
  score(t-L,grid,'mic',.35);
 }
 const med=a=>{const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]};
@@ -674,7 +681,7 @@ function calibrate(){
 function finishCal(id){
  if(!cal||cal.id!==id)return;const c=cal;cal=null;
  if(c.offs.length<4){micMsg("Couldn't hear enough clicks. Turn the speakers up or raise sensitivity, then try again. With headphones, set the latency slider by hand.");return}
- S.micLat=Math.round(med(c.offs));S.clickLvl=med(c.lv);save();showMicLat();
+ S.micLat=Math.round(med(c.offs));S.clickLvl=med(c.lv);S.clickVol=S.vol;save();showMicLat();
  micMsg(`Done. The mic hears the click ${S.micLat} ms after it's sent. Strums are now scored with that delay removed. Headphones back on for practice.`);
 }
 let tt=[];
