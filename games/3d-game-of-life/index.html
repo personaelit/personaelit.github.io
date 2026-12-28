@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Game of Life Dome Walk-through with Pan</title>
+    <link rel="stylesheet" href="/assets/kit/kit.css" />
     <style>
         body, html {
             margin: 0;
@@ -20,21 +21,17 @@
             cursor: grabbing;
         }
         #toggleButton {
-            position: absolute;
-            top: 10px;
-            left: 10px;
+            position: fixed;
+            top: calc(12px + env(safe-area-inset-top, 0px));
+            right: calc(12px + env(safe-area-inset-right, 0px));
             z-index: 10;
-            padding: 10px;
-            background-color: rgba(255, 255, 255, 0.7);
-            border: none;
-            border-radius: 5px;
-            cursor: pointer;
+            background: var(--pk-panel);
         }
     </style>
 </head>
 <body>
     <canvas id="gameCanvas"></canvas>
-    <button id="toggleButton">Toggle Temporary Death</button>
+    <button id="toggleButton" class="pk-btn">Toggle Temporary Death</button>
     <script>
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
@@ -267,6 +264,7 @@
             isDragging = false;
         });
     </script>
+<script type="module" src="/assets/kit/kit.js"></script>
 </body>
 </html>
 

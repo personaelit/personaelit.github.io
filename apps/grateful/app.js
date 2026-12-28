@@ -2855,6 +2855,8 @@ function renderAbout() {
         <p class="text-sm">Use the <strong>Export</strong> option in Settings to save a copy of your journal as a JSON file. Store it somewhere safe — your downloads folder, a cloud drive, or an external backup.</p>
         <button class="btn btn-ghost btn-sm" id="about-go-settings">Go to Settings &rarr;</button>
       </div>
+
+      <a class="btn btn-ghost btn-sm" href="/#/digital-craft">&larr; More from Personaelit</a>
     </div>
   `;
 

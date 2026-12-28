@@ -12,6 +12,7 @@
 - `templates/`: shared header/footer HTML fragments injected by the SPA.
 - `content/`: SPA page fragments. Routes map to `/content/<route>.html`.
 - `games/`, `apps/`, `visuals/`: standalone experiences with their own `index.html`.
+- `assets/kit/`: shared controls kit (`kit.css`, `kit.js`) for games and visuals. See "Using the Controls Kit" in `CLAUDE.md`.
 
 ## SPA Routing + Content
 - Routes are hash-based to avoid static host 404s. Prefer links like `#/about`.

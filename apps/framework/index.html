@@ -52,6 +52,11 @@
       overflow: hidden;
     }
 
+    .site-back{
+      display:inline-grid; place-items:center;
+      flex:none; width:44px; height:44px; margin:-.6rem -.4rem -.6rem -.6rem;
+      color: var(--text); text-decoration:none;
+    }
     .topbar{
       display:flex;
       gap: .75rem;
@@ -333,6 +338,7 @@
     <main class="deck" id="deck" aria-label="Guided slideshow: meaningful life framework">
       <div class="topbar">
         <div class="brand">
+          <a class="site-back" href="/#/digital-craft" aria-label="Back to Personaelit"><span aria-hidden="true">←</span></a>
           <span class="dot" aria-hidden="true"></span>
           <h1>Meaningful Life — Guided Framework</h1>
         </div>

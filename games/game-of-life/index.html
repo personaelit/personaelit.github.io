@@ -2,327 +2,61 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Game of Life — Fullscreen Canvas + HUD</title>
-  <style>
-    :root{
-      --bg:#0b0f14;
-      --fg:#e6edf3;
-      --muted:#9aa4b2;
-      --panel: rgba(18, 24, 33, .72);
-      --panel2: rgba(18, 24, 33, .88);
-      --stroke: rgba(230, 237, 243, .14);
-      --accent:#7dd3fc;
-      --danger:#fb7185;
-      --ok:#86efac;
-      --shadow: 0 10px 30px rgba(0,0,0,.35);
-      --radius: 14px;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+  <link rel="stylesheet" href="/assets/kit/kit.css" />
+<style>
+    :root {
+      --pk-bg: radial-gradient(1200px 900px at 50% 30%, rgba(125,211,252,.08), transparent 55%),
+               radial-gradient(900px 700px at 20% 70%, rgba(134,239,172,.06), transparent 55%), #0b0f14;
+      --pk-accent: #7dd3fc;
+      --pk-danger: #fb7185;
+      --pk-width: 380px;
     }
-    html, body { height:100%; }
-    body{
-      margin:0;
-      background: radial-gradient(1200px 900px at 50% 30%, rgba(125,211,252,.08), transparent 55%),
-                  radial-gradient(900px 700px at 20% 70%, rgba(134,239,172,.06), transparent 55%),
-                  var(--bg);
-      color:var(--fg);
-      overflow:hidden;
-      font-family: var(--sans);
-      touch-action: none;
-    }
-    canvas{
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      display:block;
-      image-rendering: pixelated;
-      background: transparent;
-    }
-
-    /* HUD */
-    .hud{
-      position: fixed;
-      left: 12px;
-      top: 12px;
-      right: 12px;
-      display:flex;
-      gap: 10px;
-      align-items:flex-start;
-      justify-content:space-between;
-      pointer-events:none;
-      z-index: 10;
-    }
-    .panel{
-      pointer-events:auto;
-      background: var(--panel);
-      border: 1px solid var(--stroke);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-    }
-    .row{
-      display:flex;
-      gap:10px;
-      align-items:center;
-      flex-wrap: wrap;
-    }
-    .left, .right{
-      display:flex;
-      gap:10px;
-      align-items:flex-start;
-    }
-    .left{ flex: 1; min-width: 260px; }
-    .right{ justify-content:flex-end; }
-
-    .topbar{
-      padding: 10px 12px;
-      display:flex;
-      gap:10px;
-      align-items:center;
-      justify-content:space-between;
-      width: min(860px, calc(100vw - 24px));
-    }
-    .title{
-      display:flex;
-      flex-direction:column;
-      gap:2px;
-      min-width: 180px;
-    }
-    .title .h{
-      font-weight: 700;
-      letter-spacing: .2px;
-      line-height: 1.1;
-      font-size: 14px;
-    }
-    .title .s{
-      font-family: var(--mono);
-      color: var(--muted);
-      font-size: 12px;
-      line-height: 1.2;
-      white-space: nowrap;
-    }
-
-    .btn{
-      appearance:none;
-      border:1px solid var(--stroke);
-      background: rgba(255,255,255,.06);
-      color: var(--fg);
-      border-radius: 12px;
-      padding: 8px 10px;
-      font-size: 13px;
-      line-height: 1;
-      cursor:pointer;
-      user-select:none;
-      transition: transform .06s ease, background .2s ease, border-color .2s ease;
-      font-family: var(--sans);
-    }
-    .btn:active{ transform: translateY(1px); }
-    .btn:hover{ background: rgba(255,255,255,.10); border-color: rgba(230,237,243,.22); }
-    .btn.primary{ border-color: rgba(125,211,252,.35); background: rgba(125,211,252,.12); }
-    .btn.primary:hover{ background: rgba(125,211,252,.18); }
-    .btn.danger{ border-color: rgba(251,113,133,.35); background: rgba(251,113,133,.10); }
-    .btn.ok{ border-color: rgba(134,239,172,.35); background: rgba(134,239,172,.10); }
-    .btn.icon{
-      width: 36px;
-      height: 36px;
-      display:grid;
-      place-items:center;
-      padding:0;
-    }
-    .kbd{
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--muted);
-      border:1px solid var(--stroke);
-      border-bottom-color: rgba(230,237,243,.22);
-      background: rgba(0,0,0,.18);
-      padding: 2px 6px;
-      border-radius: 8px;
-      white-space: nowrap;
-    }
-
-    .controls{
-      padding: 10px 12px 12px;
-      width: min(860px, calc(100vw - 24px));
-      margin-top: 10px;
-      display:none;
-    }
-    .controls.open{ display:block; }
-    .grid{
-      display:grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px 14px;
-    }
-    .control{
-      display:flex;
-      flex-direction:column;
-      gap:6px;
-      min-width: 0;
-    }
-    .label{
-      display:flex;
-      justify-content:space-between;
-      align-items:baseline;
-      gap: 10px;
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .label .value{
-      font-family: var(--mono);
-      color: var(--fg);
-      font-size: 12px;
-      opacity:.9;
-    }
-    input[type="range"]{
-      width:100%;
-      accent-color: var(--accent);
-    }
-
-    .pill{
-      font-family: var(--mono);
-      font-size: 12px;
-      color: var(--fg);
-      background: rgba(0,0,0,.20);
-      border: 1px solid var(--stroke);
-      border-radius: 999px;
-      padding: 6px 10px;
-      white-space: nowrap;
-    }
-
-    .help{
-      position: fixed;
-      left: 12px;
-      bottom: 12px;
-      right: 12px;
-      pointer-events:none;
-      display:flex;
-      justify-content:space-between;
-      gap:10px;
-      z-index: 10;
-    }
-    .help .panel{
-      pointer-events:auto;
-      padding: 10px 12px;
-      width: min(680px, calc(100vw - 24px));
-    }
-    .help .small{
-      font-size: 12px;
-      color: var(--muted);
-      line-height: 1.35;
-    }
-    .help .small b{ color: var(--fg); font-weight: 650; }
-    .help .small code{ font-family: var(--mono); color: var(--fg); }
-    .help .tog{
-      width: 44px;
-      height: 44px;
-      border-radius: 14px;
-      display:grid;
-      place-items:center;
-      pointer-events:auto;
-    }
-
-    /* Mobile */
-    @media (max-width: 720px){
-      .topbar{ flex-wrap: wrap; }
-      .grid{ grid-template-columns: 1fr; }
-      .title{ min-width: 100%; }
-      .right{ width:100%; justify-content:flex-start; }
-      .help{ flex-direction:column; align-items:stretch; }
-      .help .panel{ width: auto; }
-    }
-  </style>
+    canvas { image-rendering: pixelated; }
+</style>
 </head>
-<body>
-  <canvas id="c"></canvas>
+<body class="pk">
+  <canvas id="c" class="pk-canvas"></canvas>
 
-  <div class="hud">
-    <div class="left" style="flex-direction:column;">
-      <div class="panel topbar" id="topbar">
-        <div class="title">
-          <div class="h">Conway’s Game of Life</div>
-          <div class="s" id="status">—</div>
-        </div>
-
-        <div class="row">
-          <button class="btn primary" id="playPause" title="Play/Pause (Space)">
-            ▶︎ / ❚❚
-          </button>
-          <button class="btn" id="step" title="Step (N)">Step</button>
-          <button class="btn danger" id="clear" title="Clear (C)">Clear</button>
-          <button class="btn ok" id="random" title="Randomize (R)">Random</button>
-          <button class="btn" id="fit" title="Fit to screen (F)">Fit</button>
-          <button class="btn icon" id="toggleControls" title="Toggle controls (H)">☰</button>
-        </div>
+  <section class="pk-panel" data-open="false">
+    <header class="pk-head">
+      <div class="pk-heading">
+        <h1 class="pk-title">Conway’s Game of Life</h1>
+        <div class="pk-status" id="status">—</div>
       </div>
-
-      <div class="panel controls" id="controls">
-        <div class="grid">
-          <div class="control">
-            <div class="label"><span>Cell size</span><span class="value" id="cellSizeVal">—</span></div>
-            <input id="cellSize" type="range" min="4" max="30" step="1" value="10" />
-          </div>
-
-          <div class="control">
-            <div class="label"><span>Speed (steps/sec)</span><span class="value" id="speedVal">—</span></div>
-            <input id="speed" type="range" min="1" max="60" step="1" value="20" />
-          </div>
-
-          <div class="control">
-            <div class="label"><span>Seed density</span><span class="value" id="densityVal">—</span></div>
-            <input id="density" type="range" min="0.02" max="0.60" step="0.01" value="0.18" />
-          </div>
-
-          <div class="control">
-            <div class="label"><span>Grid lines</span><span class="value" id="gridVal">—</span></div>
-            <input id="gridLines" type="range" min="0" max="1" step="1" value="0" />
-          </div>
-
-          <div class="control">
-            <div class="label"><span>Wrap edges</span><span class="value" id="wrapVal">—</span></div>
-            <input id="wrapEdges" type="range" min="0" max="1" step="1" value="1" />
-          </div>
-
-          <div class="control">
-            <div class="label"><span>Brush</span><span class="value" id="brushVal">—</span></div>
-            <input id="brush" type="range" min="1" max="8" step="1" value="1" />
-          </div>
-        </div>
-
-        <div class="row" style="margin-top:10px; justify-content:space-between;">
-          <div class="row">
-            <span class="pill" id="modePill">Draw: Alive</span>
-            <span class="pill" id="panPill">Drag: Draw</span>
-          </div>
-          <div class="row">
-            <span class="kbd">Space</span><span class="kbd">N</span><span class="kbd">R</span><span class="kbd">C</span><span class="kbd">F</span><span class="kbd">H</span><span class="kbd">G</span><span class="kbd">W</span><span class="kbd">Shift</span><span class="kbd">Alt</span>
-          </div>
-        </div>
-      </div>
+    </header>
+    <div class="pk-actions">
+      <button class="pk-primary" id="playPause" title="Play/Pause (Space)">▶︎ / ❚❚</button>
+      <button id="step" title="Step (N)">Step</button>
+      <button id="random" title="Randomize (R)">Random</button>
+      <button class="pk-danger" id="clear" title="Clear (C)">Clear</button>
     </div>
-
-    <div class="right">
-      <div class="panel" style="padding:10px 12px;">
-        <div class="row" style="gap:8px;">
-          <span class="pill" id="genPill">Gen: 0</span>
-          <span class="pill" id="alivePill">Alive: 0</span>
-          <span class="pill" id="fpsPill">FPS: —</span>
-        </div>
+    <div class="pk-body" id="controls">
+      <div class="pk-row">
+        <span class="pk-pill" id="genPill">Gen: 0</span>
+        <span class="pk-pill" id="alivePill">Alive: 0</span>
+        <span class="pk-pill" id="fpsPill">FPS: —</span>
       </div>
-    </div>
-  </div>
-
-  <div class="help">
-    <div class="panel">
-      <div class="small" id="helpText">
-        <b>Draw</b>: click/drag. <b>Erase</b>: hold <code>Alt</code> while drawing. <b>Pan</b>: hold <code>Shift</code> + drag.
-        <b>Zoom</b>: mouse wheel / trackpad. <b>Toggle</b> controls: <code>H</code>.
+      <label class="pk-field"><span>Cell size</span><input id="cellSize" type="range" min="4" max="30" step="1" value="10" /><span id="cellSizeVal">—</span></label>
+      <label class="pk-field"><span>Speed (steps/sec)</span><input id="speed" type="range" min="1" max="60" step="1" value="20" /><span id="speedVal">—</span></label>
+      <label class="pk-field"><span>Seed density</span><input id="density" type="range" min="0.02" max="0.60" step="0.01" value="0.18" /><span id="densityVal">—</span></label>
+      <label class="pk-field"><span>Grid lines</span><input id="gridLines" type="range" min="0" max="1" step="1" value="0" /><span id="gridVal">—</span></label>
+      <label class="pk-field"><span>Wrap edges</span><input id="wrapEdges" type="range" min="0" max="1" step="1" value="1" /><span id="wrapVal">—</span></label>
+      <label class="pk-field"><span>Brush</span><input id="brush" type="range" min="1" max="8" step="1" value="1" /><span id="brushVal">—</span></label>
+      <div class="pk-row">
+        <button id="fit" title="Fit to screen (F)">Fit to screen</button>
+        <span class="pk-pill" id="modePill">Draw: Alive</span>
+        <span class="pk-pill" id="panPill">Drag: Draw</span>
       </div>
+      <p class="pk-hint">
+        Drag to draw. Hold <kbd>Alt</kbd> to erase, <kbd>Shift</kbd> to pan. Scroll to zoom.<br />
+        <kbd>Space</kbd> play <kbd>N</kbd> step <kbd>R</kbd> random <kbd>C</kbd> clear <kbd>F</kbd> fit
+        <kbd>H</kbd> controls <kbd>G</kbd> grid <kbd>W</kbd> wrap
+      </p>
     </div>
-    <button class="btn icon panel tog" id="toggleHelp" title="Toggle help">?</button>
-  </div>
+  </section>
+
 
   <script>
   (() => {
@@ -340,8 +74,6 @@
       clear: document.getElementById('clear'),
       random: document.getElementById('random'),
       fit: document.getElementById('fit'),
-      toggleControls: document.getElementById('toggleControls'),
-      controls: document.getElementById('controls'),
 
       cellSize: document.getElementById('cellSize'),
       speed: document.getElementById('speed'),
@@ -360,9 +92,6 @@
       modePill: document.getElementById('modePill'),
       panPill: document.getElementById('panPill'),
 
-      helpPanel: document.querySelector('.help .panel'),
-      helpText: document.getElementById('helpText'),
-      toggleHelp: document.getElementById('toggleHelp'),
     };
 
     // ======= State =======
@@ -618,10 +347,6 @@
         `Grid ${cols}×${rows} • Cell ${cellSize}px • Zoom ${zoom.toFixed(2)} • ${running ? 'Running' : 'Paused'}`;
     }
 
-    function setControlsOpen(open){
-      ui.controls.classList.toggle('open', open);
-    }
-
     function syncUI(){
       ui.cellSizeVal.textContent = `${cellSize}px`;
       ui.speedVal.textContent = `${stepsPerSecond}`;
@@ -750,7 +475,7 @@
       } else if (e.key.toLowerCase() === 'f'){
         fitToScreen();
       } else if (e.key.toLowerCase() === 'h'){
-        setControlsOpen(!ui.controls.classList.contains('open'));
+        document.querySelector('[data-pk-toggle]')?.click();
       } else if (e.key.toLowerCase() === 'g'){
         gridOn = !gridOn;
         ui.gridLines.value = gridOn ? '1' : '0';
@@ -775,10 +500,6 @@
     ui.clear.addEventListener('click', () => { clearGrid(); });
     ui.random.addEventListener('click', () => { randomize(); });
     ui.fit.addEventListener('click', () => { fitToScreen(); });
-
-    ui.toggleControls.addEventListener('click', () => {
-      setControlsOpen(!ui.controls.classList.contains('open'));
-    });
 
     // Sliders
     ui.cellSize.addEventListener('input', () => {
@@ -815,12 +536,6 @@
       syncUI();
     });
 
-    // Help toggle
-    ui.toggleHelp.addEventListener('click', () => {
-      const isHidden = ui.helpPanel.style.display === 'none';
-      ui.helpPanel.style.display = isHidden ? '' : 'none';
-    });
-
     // Initial
     resize();
     randomize();
@@ -828,5 +543,6 @@
     requestAnimationFrame(tick);
   })();
   </script>
+<script type="module" src="/assets/kit/kit.js"></script>
 </body>
 </html>

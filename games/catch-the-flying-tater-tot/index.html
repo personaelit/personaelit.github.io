@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Catch the Flying Tater Tot</title>
+    <link rel="stylesheet" href="/assets/kit/kit.css" />
     <style>
           body {
             margin: 0;
@@ -15,6 +16,7 @@
             left: 0;
             width: 100vw;
             height: 100vh;
+            height: 100dvh;
          
         }
         #tot {
@@ -40,10 +42,9 @@
         }
         #resetButton {
             display: none;
-            top: 20px;
-            left: 20px;
-            padding: 10px 20px;
-            font-size: 16px;
+            top: calc(12px + env(safe-area-inset-top, 0px));
+            right: calc(12px + env(safe-area-inset-right, 0px));
+            background: var(--pk-panel);
         }
         #timer {
             top: 50%;
@@ -59,7 +60,7 @@
     <canvas id="cloudCanvas"></canvas>
     <img id="tot" src="flying-tot.png" alt="Flying Tater Tot">
     <img id="splat" src="splat.png" alt="Splat">
-    <button id="resetButton">Reset</button>
+    <button id="resetButton" class="pk-btn">Reset</button>
     <div id="timer">0.0s</div>
     <script>
         const canvas = document.getElementById('cloudCanvas');
@@ -123,8 +124,7 @@
         function moveTot(event) {
             if (caught) return;
 
-            const mouseX = event.clientX || event.touches[0].clientX;
-            const mouseY = event.clientY || event.touches[0].clientY;
+            const { clientX: mouseX, clientY: mouseY } = event.touches ? event.touches[0] : event;
 
             const deltaX = totPosition.x - mouseX;
             const deltaY = totPosition.y - mouseY;
@@ -231,5 +231,6 @@
         tot.style.transform = `translate(${totPosition.x}px, ${totPosition.y}px)`;
         startTimer();
     </script>
+<script type="module" src="/assets/kit/kit.js"></script>
 </body>
 </html>

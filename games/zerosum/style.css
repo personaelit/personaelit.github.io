@@ -33,7 +33,9 @@ header {
   color: #7b8cde;
   text-decoration: none;
   font-size: 0.9rem;
-  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   white-space: nowrap;
 }
 
@@ -69,6 +71,10 @@ h1 {
   cursor: pointer;
   font-size: 0.9rem;
   transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+@media (pointer: coarse) {
+  #controls button { min-height: 44px; }
 }
 
 #controls button:hover {
@@ -117,6 +123,11 @@ h1 {
 .cell.empty {
   background: #1a1a26;
   border: 2px dashed #2e2e50;
+}
+
+.placing .cell.empty {
+  border-color: #7b8cde;
+  cursor: pointer;
 }
 
 .cell.filled {
@@ -202,6 +213,13 @@ h1 {
   background: #374580;
   transform: translateY(-2px);
   box-shadow: 0 5px 14px rgba(123, 140, 222, 0.25);
+}
+
+.tile.selected {
+  background: #7b8cde;
+  color: #fff;
+  outline: 2px solid #dde2ff;
+  outline-offset: 2px;
 }
 
 .tile:active {

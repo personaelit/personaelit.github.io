@@ -2,62 +2,32 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Seed of Life — ROYGBIV Disks (Canvas)</title>
-  <style>
-    html, body { height: 100%; margin: 0; }
-    body {
-      background: radial-gradient(1200px 800px at 70% 20%, #0b1221 0%, #070d19 55%, #060910 100%);
-      color: #e5e7eb; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
-      display: grid; place-items: center;
-    }
-    .wrap { width: min(94vw, 900px); }
-    header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:10px; }
-    h1 { font-size: clamp(1rem, 2vw, 1.25rem); margin: 0; font-weight: 600; opacity: .8; }
-    #c { width: 100%; aspect-ratio: 1 / 1; display:block; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.35); background: #0d1628; }
-    .controls { display:flex; gap:10px; align-items:center; font-size: .95rem; opacity:.9; flex-wrap: wrap; }
-    input[type="range"] { width: 180px; }
-    .pill { padding: 6px 10px; border:1px solid rgba(255,255,255,.2); border-radius:999px; background:rgba(255,255,255,.05); display:flex; align-items:center; gap:8px; }
-    button { all: unset; cursor: pointer; padding: 6px 10px; border-radius: 999px; border:1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); }
-    button:hover { background: rgba(255,255,255,.12); }
-    .value { font-variant-numeric: tabular-nums; opacity:.8; margin-left:2px; }
-    .row { display:flex; gap:10px; flex-wrap:wrap; }
-    label.toggle { display:flex; align-items:center; gap:6px; }
-  </style>
+  <link rel="stylesheet" href="/assets/kit/kit.css" />
+<style>
+  :root { --pk-bg: radial-gradient(1200px 800px at 70% 20%, #0b1221 0%, #070d19 55%, #060910 100%); --pk-accent: #c084fc; }
+</style>
 </head>
-<body>
-  <div class="wrap">
-    <header>
-      <h1>ROYGBIV Seed of Life — Semi-transparent Disks</h1>
-      <div class="controls">
-        <div class="row">
-          <label class="pill">Alpha
-            <input id="alpha" type="range" min="0.1" max="1" step="0.05" value="0.6" />
-          </label>
-          <label class="pill">Distance
-            <input id="distance" type="range" min="0" max="2" step="0.01" value="1" />
-            <span id="distanceVal" class="value">1.00×R</span>
-          </label>
-          <label class="pill">Glow
-            <input id="glow" type="range" min="0" max="1" step="0.02" value="0.5" />
-          </label>
-        </div>
-        <div class="row">
-          <label class="pill toggle">
-            <input id="auto" type="checkbox" />
-            Auto-rotate
-          </label>
-          <label class="pill">Speed
-            <input id="speed" type="range" min="-180" max="180" step="1" value="30" />
-            <span id="speedVal" class="value">30°/s</span>
-          </label>
-          <button id="rotate">Rotate 15°</button>
-          <button id="reset">Reset</button>
-        </div>
-      </div>
-    </header>
-    <canvas id="c"></canvas>
-  </div>
+<body class="pk">
+  <canvas id="c" class="pk-canvas"></canvas>
+
+  <section class="pk-panel">
+    <header class="pk-head"><h1 class="pk-title">ROYGBIV Seed of Life</h1></header>
+    <div class="pk-actions">
+      <button id="rotate">Rotate 15°</button>
+      <button class="pk-danger" id="reset">Reset</button>
+    </div>
+    <div class="pk-body">
+      <label class="pk-field"><span>Opacity</span><input id="alpha" type="range" min="0.1" max="1" step="0.05" value="0.6" /></label>
+      <label class="pk-field"><span>Distance</span><input id="distance" type="range" min="0" max="2" step="0.01" value="1" /><span id="distanceVal">1.00×R</span></label>
+      <label class="pk-field"><span>Glow</span><input id="glow" type="range" min="0" max="1" step="0.02" value="0.5" /></label>
+      <label class="pk-field"><span>Speed</span><input id="speed" type="range" min="-180" max="180" step="1" value="30" /><span id="speedVal">30°/s</span></label>
+      <label class="pk-field"><span>Auto-rotate</span><input id="auto" type="checkbox" /></label>
+      <p class="pk-hint"><kbd>Space</kbd> starts and stops the rotation.</p>
+    </div>
+  </section>
+
 
   <script>
     const canvas = document.getElementById('c');
@@ -237,5 +207,6 @@
     resize();
     requestAnimationFrame((t) => { lastT = t; tick(t); });
   </script>
+<script type="module" src="/assets/kit/kit.js"></script>
 </body>
 </html>

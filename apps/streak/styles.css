@@ -113,3 +113,21 @@ details#about{
   border-top:1px solid rgba(255,255,255,.06)
 }
 details summary{color:var(--ink); cursor:pointer}
+
+/* Link back to the main site */
+.site-back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  color: inherit;
+  font-size: .875rem;
+  text-decoration: none;
+  opacity: .75;
+}
+.site-back:hover, .site-back:focus-visible { opacity: 1; text-decoration: underline; }
+
+@media (max-width: 520px) {
+  body { padding: 16px 0; }
+  header, section { padding-inline: 16px; }
+}
