@@ -75,6 +75,7 @@ button:hover{border-color:var(--ink)}
   try{lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}catch(e){}busy=false};
  document.addEventListener('visibilitychange',get);addEventListener('pointerdown',get,{passive:true});addEventListener('keydown',get);get()})();
 </script>
+<script src="mini-tools.js" defer data-host="#stage"></script>
 </head>
 <body>
 <div class="app">
