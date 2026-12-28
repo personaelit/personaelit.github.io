@@ -2,27 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="description" content="An interactive grid simulation with modular rules, palette controls, and gravity wells." />
   <title>Fluxweave</title>
-  <style>
-    :root{
-      --bg:#0b0f14;
-      --panel:#0f1620cc;
-      --panel2:#111a27;
-      --text:#e7eef7;
-      --muted:#a8b6c8;
-      --border:rgba(231,238,247,.12);
-      --shadow: 0 12px 40px rgba(0,0,0,.45);
-      --radius:16px;
-      --pad:12px;
-      --gap:10px;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
-    }
-    html,body{height:100%; margin:0; background:var(--bg); color:var(--text); font-family:var(--sans);}
-    #app{position:fixed; inset:0; overflow:hidden;}
-    #c{position:absolute; inset:0; width:100%; height:100%; display:block; background:var(--bg);}
+  <link rel="stylesheet" href="/assets/kit/kit.css" />
+<style>
+    :root { --pk-accent: #e7eef7; --pk-width: 400px; }
+    .pk-primary { background: rgb(231 238 247 / 92%); color: #0b0f14; font-weight: 700; }
+    .legend { display: grid; grid-template-columns: repeat(16, 10px); gap: 6px; }
+    .sw { inline-size: 10px; block-size: 10px; border: 1px solid rgb(255 255 255 / 8%); border-radius: 3px; }
     #mirror{
       position:absolute;
       inset:0;
@@ -36,398 +24,151 @@
       pointer-events:none;
     }
     #mirror.on{display:none;}
-
-    .hud{
-      position:absolute; top:12px; left:12px; right:12px;
-      display:flex; gap:12px; align-items:flex-start; justify-content:space-between;
-      max-height:calc(100vh - 24px);
-      overflow:auto;
-      padding-bottom:6px;
-      pointer-events:auto;
-      -webkit-overflow-scrolling: touch;
-      touch-action: pan-y;
-      overscroll-behavior: contain;
-    }
-    .card{
-      pointer-events:auto;
-      background:var(--panel);
-      border:1px solid var(--border);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-radius:var(--radius);
-      box-shadow:var(--shadow);
-      padding:var(--pad);
-      max-width:min(760px, 100%);
-    }
-    .title{
-      display:flex; align-items:baseline; justify-content:space-between; gap:10px;
-      margin-bottom:10px;
-    }
-    .title h1{font-size:14px; margin:0; letter-spacing:.06em; text-transform:uppercase;}
-    .title-actions{display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end;}
-    .pill{font-family:var(--mono); font-size:12px; color:var(--muted); padding:6px 10px; border:1px solid var(--border); border-radius:999px; background:rgba(17,26,39,.55)}
-    .row{display:flex; gap:var(--gap); align-items:center; flex-wrap:wrap; margin-top:10px;}
-    label{display:flex; flex-direction:column; gap:6px; font-size:12px; color:var(--muted); min-width:140px}
-    input[type="range"]{width:190px}
-    button, select{
-      background:var(--panel2);
-      border:1px solid var(--border);
-      color:var(--text);
-      border-radius:12px;
-      padding:10px 12px;
-      font-size:13px;
-    }
-    button{cursor:pointer}
-    button.primary{background:rgba(231,238,247,.92); color:#0b0f14; border-color:transparent; font-weight:700}
-    button.ghost{background:rgba(17,26,39,.35); color:var(--text)}
-    button:active{transform:translateY(1px)}
-
-    .grid2{display:grid; grid-template-columns: repeat(2, minmax(220px, 1fr)); gap:10px; margin-top:10px;}
-    .rule{
-      border:1px solid var(--border);
-      border-radius:14px;
-      padding:10px;
-      background:rgba(17,26,39,.35);
-    }
-    .rule-head{
-      display:flex; align-items:center; justify-content:space-between; gap:10px;
-      margin-bottom:8px;
-    }
-    .rule-head .name{
-      display:flex; align-items:center; gap:10px;
-      color:var(--text);
-      font-size:13px;
-    }
-    .rule-head input[type="checkbox"]{transform:translateY(1px)}
-    .rule small{color:var(--muted); display:block; margin-top:6px; line-height:1.35}
-    .legend{
-      display:grid;
-      grid-template-columns: repeat(16, 10px);
-      gap:6px;
-      align-items:center;
-      margin-top:10px;
-    }
-    .sw{width:10px;height:10px;border-radius:3px;border:1px solid rgba(255,255,255,.08)}
-    .help{max-width:360px; pointer-events:none; opacity:.9}
-
-    .hud.collapsed .advanced{display:none}
-    .hud.collapsed .help{display:none}
-    .spark{
-      width:120px;
-      height:24px;
-      display:block;
-      position:static;
-    }
-    .share-btn{
-      position:absolute;
-      right:12px;
-      bottom:12px;
-      z-index:5;
-    }
-    .controls-toggle{
-      position:absolute;
-      top:12px;
-      left:12px;
-      z-index:6;
-      display:none;
-    }
-    .controls-hidden .hud{display:none}
-    .audio-pill{display:inline-flex; align-items:center; gap:8px; min-width:120px}
-    .audio-pill[hidden]{display:none}
-    .meter{width:48px; height:6px; border-radius:3px; background:rgba(231,238,247,.12); overflow:hidden}
-    .meter span{display:block; height:100%; width:0; background:rgba(231,238,247,.9); transition:width .06s linear}
-    .checks{display:flex; gap:14px; flex-wrap:wrap; margin-top:8px}
-    .checks label{flex-direction:row; align-items:center; gap:6px; min-width:0; color:var(--text)}
-    .controls-hidden .controls-toggle{display:inline-flex}
-
-    @media (max-width: 720px){
-      .hud{
-        top:8px; left:8px; right:8px;
-        flex-direction:column;
-        align-items:stretch;
-        gap:8px;
-        max-height:calc(100vh - 16px);
-        overflow:auto;
-        padding-bottom:6px;
-      }
-      .card{max-width:100%}
-      label{min-width:120px}
-      input[type="range"]{width:150px}
-      .grid2{grid-template-columns: 1fr}
-      .legend{grid-template-columns: repeat(8, 10px)}
-    }
-  </style>
+    .rule-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .spark { display: block; inline-size: 120px; block-size: 24px; }
+    .controls-toggle { position: fixed; inset-block-end: calc(12px + env(safe-area-inset-bottom, 0px)); inset-inline-start: 12px; z-index: 6; display: none; }
+    .controls-hidden .pk-panel { display: none; }
+    .controls-hidden .controls-toggle { display: inline-flex; }
+    .audio-pill { min-inline-size: 120px; }
+    .meter { inline-size: 48px; block-size: 6px; overflow: hidden; border-radius: 3px; background: rgb(231 238 247 / 12%); }
+    .meter span { display: block; block-size: 100%; inline-size: 0; background: rgb(231 238 247 / 90%); transition: width .06s linear; }
+</style>
 </head>
-<body>
-  <div id="app">
-    <canvas id="c"></canvas>
+<body class="pk">
+<div id="app">
+    <canvas id="c" class="pk-canvas"></canvas>
     <video id="mirror" playsinline muted></video>
-    <button class="controls-toggle ghost" id="controlsToggle" type="button">Show controls</button>
+    <button class="pk-btn controls-toggle" id="controlsToggle" type="button">Show controls</button>
 
-    <div class="hud">
-      <div class="card main">
-        <div class="title">
-          <h1>Fluxweave</h1>
-          <div class="title-actions">
-            <button class="ghost" id="presetA" type="button">Glass Drift</button>
-            <button class="ghost" id="presetB" type="button">Noisy Bloom</button>
-            <button class="ghost" id="presetC" type="button">Crystal Pulse</button>
-            <button class="ghost" id="controlsHide" type="button">Hide controls</button>
-            <span class="pill" id="stats">0×0 • gen 0</span>
-            <button class="ghost" id="hudToggle" type="button" aria-expanded="true">Collapse</button>
-          </div>
-        </div>
-
-        <div class="row">
-          <button class="primary" id="toggle">Play</button>
-          <button id="step">Step</button>
-          <button id="randomize">Randomize</button>
-          <button id="clear">Clear</button>
-          <button class="ghost" id="mirrorToggle" type="button">Mirror mode</button>
-          <button class="ghost" id="arToggle" type="button">AR filter</button>
-          <button class="ghost" id="listenToggle" type="button" aria-pressed="false">Listen (mic)</button>
-          <span class="pill audio-pill" id="audioPill" hidden aria-live="off">
+    <section class="pk-panel">
+    <header class="pk-head">
+      <div class="pk-heading">
+        <h1 class="pk-title">Fluxweave</h1>
+        <div class="pk-status" id="stats">0×0 • gen 0</div>
+      </div>
+    </header>
+    <div class="pk-actions">
+      <button class="pk-primary" id="toggle">Play</button>
+      <button id="step">Step</button>
+      <button id="randomize">Randomize</button>
+      <button class="pk-danger" id="clear">Clear</button>
+    </div>
+    <div class="pk-body">
+      <div class="pk-row">
+        <button id="presetA" type="button">Glass Drift</button>
+        <button id="presetB" type="button">Noisy Bloom</button>
+        <button id="presetC" type="button">Crystal Pulse</button>
+      </div>
+      <div class="pk-row">
+        <button id="mirrorToggle" type="button">Mirror mode</button>
+        <button id="arToggle" type="button">AR filter</button>
+        <button id="listenToggle" type="button" aria-pressed="false">Listen (mic)</button>
+        <button id="controlsHide" type="button">Hide controls</button>
+        <span class="pk-pill audio-pill" id="audioPill" hidden aria-live="off">
             <span class="meter" aria-hidden="true"><span id="audioMeter"></span></span>
             <span id="audioNote">—</span>
           </span>
-          <span class="pill">Paint: click/drag</span>
+      </div>
+        <div class="pk-row">
+          <label class="pk-field"><span>Cell size</span><input id="cellSize" type="range" min="4" max="30" step="1" value="10"></label>
+          <label class="pk-field"><span>Speed (steps/sec)</span><input id="speed" type="range" min="1" max="30" step="1" value="20"></label>
+          <label class="pk-field"><span>Brush state (0-31)</span><input id="brush" type="range" min="0" max="31" step="1" value="1"></label>
         </div>
-
-        <div class="advanced">
-        <div class="row">
-          <label>
-            <span>Cell size</span>
-            <input id="cellSize" type="range" min="4" max="30" step="1" value="10">
-          </label>
-
-          <label>
-            <span>Speed (steps/sec)</span>
-            <input id="speed" type="range" min="1" max="30" step="1" value="20">
-          </label>
-
-          <label>
-            <span>Brush state (0-31)</span>
-            <input id="brush" type="range" min="0" max="31" step="1" value="1">
-          </label>
+        <div class="pk-row">
+          <label class="pk-field"><span>Palette shift</span><input id="shift" type="range" min="0" max="360" step="1" value="210"></label>
+          <label class="pk-field"><span>Palette spread</span><input id="spread" type="range" min="10" max="240" step="1" value="90"></label>
+          <label class="pk-field"><span>Motion controls (mobile only)</span><input id="motionToggle" type="checkbox"></label>
+          <label class="pk-field"><span>Mirror strength</span><input id="mirrorStrength" type="range" min="50" max="100" step="1" value="75"></label>
         </div>
-
-        <div class="row">
-          <label>
-            <span>Palette shift</span>
-            <input id="shift" type="range" min="0" max="360" step="1" value="210">
-          </label>
-
-          <label>
-            <span>Palette spread</span>
-            <input id="spread" type="range" min="10" max="240" step="1" value="90">
-          </label>
-          <label>
-            <span>Motion controls (mobile only)</span>
-            <input id="motionToggle" type="checkbox">
-          </label>
-
-          <label>
-            <span>Mirror strength</span>
-            <input id="mirrorStrength" type="range" min="50" max="100" step="1" value="75">
-          </label>
-        </div>
-
-        <div class="row">
+        <div class="pk-row">
           <button id="gravToggle" type="button">Gravity wells: On</button>
           <button id="addWellBtn" type="button">Add Gravity Well</button>
           <button id="cycleWellBtn" type="button">Cycle Well Type</button>
-          <label>
-            <span>Gravity radius</span>
-            <input id="gravRadius" type="range" min="6" max="60" step="1" value="22">
-          </label>
-          <label>
-            <span>Gravity strength</span>
-            <input id="gravStrength" type="range" min="0" max="1" step="0.02" value="0.28">
-          </label>
-          <label>
-            <span>Gravity falloff</span>
-            <select id="gravFalloff">
+          <label class="pk-field"><span>Gravity radius</span><input id="gravRadius" type="range" min="6" max="60" step="1" value="22"></label>
+          <label class="pk-field"><span>Gravity strength</span><input id="gravStrength" type="range" min="0" max="1" step="0.02" value="0.28"></label>
+          <label class="pk-field"><span>Gravity falloff</span><select id="gravFalloff">
               <option value="gaussian" selected>gaussian</option>
               <option value="linear">linear</option>
               <option value="inverse">inverse</option>
-            </select>
-          </label>
-          <span class="pill" id="gravStats">wells 0</span>
-          
+            </select></label>
+          <span class="pk-pill" id="gravStats">wells 0</span>
         </div>
-        <div class="row">
-          <span class="pill" style="display:flex; align-items:center; gap:8px;">
+        <div class="pk-row">
+          <span class="pk-pill">
             <span>Entropy</span>
             <span id="entropyVal">0.0</span>
             <canvas id="entropySpark" class="spark" width="120" height="24"></canvas>
           </span>
-          <span class="pill" style="display:flex; align-items:center; gap:8px;">
+          <span class="pk-pill">
             <span>Mean</span>
             <span id="meanVal">0.0</span>
             <canvas id="meanSpark" class="spark" width="120" height="24"></canvas>
           </span>
-          <span class="pill" style="display:flex; align-items:center; gap:8px;">
+          <span class="pk-pill">
             <span>Local variance</span>
             <canvas id="varSpark" class="spark" width="120" height="24"></canvas>
           </span>
         </div>
-
-        <div class="grid2">
           <!-- Rule: Random Jump -->
-          <div class="rule">
-            <div class="rule-head">
-              <div class="name">
-                <input id="rJumpOn" type="checkbox" checked>
-                <span>Random jump</span>
-              </div>
-              <span class="pill">noise</span>
-            </div>
-            <label>
-              <span>Chance / step</span>
-              <input id="rJumpP" type="range" min="0" max="0.35" step="0.005" value="0.06">
-            </label>
-            <small>With probability p, a cell jumps to a new random state.</small>
+          <div class="pk-group">
+            <div class="rule-head"><label class="pk-check"><input id="rJumpOn" type="checkbox" checked> Random jump</label><span class="pk-pill">noise</span></div>
+            <label class="pk-field"><span>Chance / step</span><input id="rJumpP" type="range" min="0" max="0.35" step="0.005" value="0.06"></label>
+            <p class="pk-hint">With probability p, a cell jumps to a new random state.</p>
           </div>
-
           <!-- Rule: Random Walk -->
-          <div class="rule">
-            <div class="rule-head">
-              <div class="name">
-                <input id="rWalkOn" type="checkbox">
-                <span>Random walk</span>
-              </div>
-              <span class="pill">drift</span>
-            </div>
-            <label>
-              <span>Chance / step</span>
-              <input id="rWalkP" type="range" min="0" max="0.8" step="0.01" value="0.25">
-            </label>
-            <label>
-              <span>Step size (±)</span>
-              <input id="rWalkStep" type="range" min="1" max="6" step="1" value="1">
-            </label>
-            <small>With probability p, a cell drifts ±k states (wraps around).</small>
+          <div class="pk-group">
+            <div class="rule-head"><label class="pk-check"><input id="rWalkOn" type="checkbox"> Random walk</label><span class="pk-pill">drift</span></div>
+            <label class="pk-field"><span>Chance / step</span><input id="rWalkP" type="range" min="0" max="0.8" step="0.01" value="0.25"></label>
+            <label class="pk-field"><span>Step size (±)</span><input id="rWalkStep" type="range" min="1" max="6" step="1" value="1"></label>
+            <p class="pk-hint">With probability p, a cell drifts ±k states (wraps around).</p>
           </div>
-
           <!-- Rule: Diffusion -->
-          <div class="rule">
-            <div class="rule-head">
-              <div class="name">
-                <input id="diffOn" type="checkbox">
-                <span>Neighbor diffusion</span>
-              </div>
-              <span class="pill">smooth</span>
-            </div>
-            <label>
-              <span>Strength</span>
-              <input id="diffStrength" type="range" min="0" max="1" step="0.02" value="0.25">
-            </label>
-            <label>
-              <span>Chance / step</span>
-              <input id="diffP" type="range" min="0" max="1" step="0.02" value="1">
-            </label>
-            <small>Pulls each cell toward the circular mean of its 8 neighbors.</small>
+          <div class="pk-group">
+            <div class="rule-head"><label class="pk-check"><input id="diffOn" type="checkbox"> Neighbor diffusion</label><span class="pk-pill">smooth</span></div>
+            <label class="pk-field"><span>Strength</span><input id="diffStrength" type="range" min="0" max="1" step="0.02" value="0.25"></label>
+            <label class="pk-field"><span>Chance / step</span><input id="diffP" type="range" min="0" max="1" step="0.02" value="1"></label>
+            <p class="pk-hint">Pulls each cell toward the circular mean of its 8 neighbors.</p>
           </div>
-
           <!-- Rule: Oscillation -->
-          <div class="rule">
-            <div class="rule-head">
-              <div class="name">
-                <input id="oscOn" type="checkbox">
-                <span>Global oscillator</span>
-              </div>
-              <span class="pill">breath</span>
-            </div>
-            <label>
-              <span>Period (steps)</span>
-              <input id="oscPeriod" type="range" min="8" max="32" step="1" value="64">
-            </label>
-            <label>
-              <span>Amplitude (states)</span>
-              <input id="oscAmp" type="range" min="0" max="12" step="1" value="4">
-            </label>
-            <small>Adds a global sinusoidal push to all cells (wraps).</small>
+          <div class="pk-group">
+            <div class="rule-head"><label class="pk-check"><input id="oscOn" type="checkbox"> Global oscillator</label><span class="pk-pill">breath</span></div>
+            <label class="pk-field"><span>Period (steps)</span><input id="oscPeriod" type="range" min="8" max="32" step="1" value="64"></label>
+            <label class="pk-field"><span>Amplitude (states)</span><input id="oscAmp" type="range" min="0" max="12" step="1" value="4"></label>
+            <p class="pk-hint">Adds a global sinusoidal push to all cells (wraps).</p>
           </div>
-
           <!-- Rule: Crystallize -->
-          <div class="rule">
-            <div class="rule-head">
-              <div class="name">
-                <input id="crysOn" type="checkbox">
-                <span>Crystallize</span>
-              </div>
-              <span class="pill">band</span>
-            </div>
-            <label>
-              <span>Bands</span>
-              <input id="crysBands" type="range" min="2" max="32" step="1" value="8">
-            </label>
-            <label>
-              <span>Strength</span>
-              <input id="crysStrength" type="range" min="0" max="1" step="0.02" value="0.4">
-            </label>
-            <small>Quantizes states into a smaller set of bands (softly).</small>
+          <div class="pk-group">
+            <div class="rule-head"><label class="pk-check"><input id="crysOn" type="checkbox"> Crystallize</label><span class="pk-pill">band</span></div>
+            <label class="pk-field"><span>Bands</span><input id="crysBands" type="range" min="2" max="32" step="1" value="8"></label>
+            <label class="pk-field"><span>Strength</span><input id="crysStrength" type="range" min="0" max="1" step="0.02" value="0.4"></label>
+            <p class="pk-hint">Quantizes states into a smaller set of bands (softly).</p>
           </div>
-
           <!-- Rule: Edge bias (optional) -->
-          <div class="rule">
-            <div class="rule-head">
-              <div class="name">
-                <input id="edgeOn" type="checkbox">
-                <span>Edge enhance</span>
-              </div>
-              <span class="pill">sharp</span>
-            </div>
-            <label>
-              <span>Strength</span>
-              <input id="edgeStrength" type="range" min="0" max="1" step="0.02" value="0.25">
-            </label>
-            <small>Pushes away from neighbor mean (adds crisp boundaries).</small>
+          <div class="pk-group">
+            <div class="rule-head"><label class="pk-check"><input id="edgeOn" type="checkbox"> Edge enhance</label><span class="pk-pill">sharp</span></div>
+            <label class="pk-field"><span>Strength</span><input id="edgeStrength" type="range" min="0" max="1" step="0.02" value="0.25"></label>
+            <p class="pk-hint">Pushes away from neighbor mean (adds crisp boundaries).</p>
           </div>
-
           <!-- Sound reactive (microphone) -->
-          <div class="rule">
-            <div class="rule-head">
-              <div class="name">
-                <span>Sound reactive</span>
-              </div>
-              <span class="pill">mic</span>
+          <div class="pk-group">
+            <div class="rule-head"><span>Sound reactive</span><span class="pk-pill">mic</span></div>
+            <label class="pk-field"><span>Sensitivity</span><input id="audioSens" type="range" min="0.25" max="4" step="0.05" value="1"></label>
+            <label class="pk-field"><span>Bloom reach (cells)</span><input id="audioReach" type="range" min="4" max="40" step="1" value="14"></label>
+            <div class="pk-row">
+              <label class="pk-check"><input id="audioRipples" type="checkbox" checked> Ripples on attacks</label>
+              <label class="pk-check"><input id="audioPitch" type="checkbox" checked> Pitch picks color</label>
             </div>
-            <label>
-              <span>Sensitivity</span>
-              <input id="audioSens" type="range" min="0.25" max="4" step="0.05" value="1">
-            </label>
-            <label>
-              <span>Bloom reach (cells)</span>
-              <input id="audioReach" type="range" min="4" max="40" step="1" value="14">
-            </label>
-            <div class="checks">
-              <label><input id="audioRipples" type="checkbox" checked> Ripples on attacks</label>
-              <label><input id="audioPitch" type="checkbox" checked> Pitch picks color</label>
-            </div>
-            <small>Press <b>Listen</b> and sing or play. Loudness grows a bloom, pitch sets its color (same note = same color in any octave) and moves it left↔right, and each pluck or syllable sends out a ripple.</small>
+            <p class="pk-hint">Press <b>Listen</b> and sing or play. Loudness grows a bloom, pitch sets its color (same note = same color in any octave) and moves it left↔right, and each pluck or syllable sends out a ripple.</p>
           </div>
-        </div>
 
-        <div class="legend" id="legend" title="States 0..31"></div>
-        </div>
-      </div>
-
-      <div class="card help">
-        <div class="title">
-          <h1>Tips</h1>
-          <span class="pill">Space = Play/Pause</span>
-        </div>
-        <div style="color:var(--muted); font-size:12px; line-height:1.4">
-          For silky motion: <b>Random walk</b> + <b>Diffusion</b> (low jump).<br/>
-          For “breathing crystal”: <b>Oscillator</b> + <b>Crystallize</b> + a touch of <b>Edge enhance</b>.<br/>
-          Press <b>Listen</b> and sing or play guitar into the mic to paint with sound.
-        </div>
-      </div>
+      <div class="legend" id="legend" title="States 0 to 31"></div>
+      <p class="pk-hint">For silky motion: <b>Random walk</b> + <b>Diffusion</b> (low jump). For “breathing crystal”: <b>Oscillator</b> + <b>Crystallize</b> + a touch of <b>Edge enhance</b>. Press <b>Listen</b> and sing or play guitar into the mic to paint with sound.</p>
+      <p class="pk-hint">Drag to paint. <kbd>Space</kbd> plays and pauses.</p>
     </div>
+    </section>
   </div>
 
-  <script>
+<script>
     (() => {
       const canvas = document.getElementById("c");
       const ctx = canvas.getContext("2d", { alpha: false });
@@ -440,8 +181,6 @@
       const stepBtn = document.getElementById("step");
       const randomizeBtn = document.getElementById("randomize");
       const clearBtn = document.getElementById("clear");
-      const hudToggleBtn = document.getElementById("hudToggle");
-      const hudEl = document.querySelector(".hud");
       const statsEl = document.getElementById("stats");
       const cellSizeEl = document.getElementById("cellSize");
       const speedEl = document.getElementById("speed");
@@ -506,8 +245,6 @@
       // Sim state
       let running = false;
       let gen = 0;
-      let hudCollapsed = false;
-      let hudTouched = false;
       let controlsHidden = false;
       let mirrorStream = null;
       let mirrorEnabled = false;
@@ -1784,13 +1521,6 @@
       }
 
       // UI bindings
-      function setHudCollapsed(next) {
-        hudCollapsed = next;
-        hudEl.classList.toggle("collapsed", hudCollapsed);
-        hudToggleBtn.textContent = hudCollapsed ? "Expand" : "Collapse";
-        hudToggleBtn.setAttribute("aria-expanded", String(!hudCollapsed));
-      }
-
       function applyGyroPalette(beta, gamma) {
         const tiltY = Math.max(-30, Math.min(30, beta || 0));
         const tiltX = Math.max(-45, Math.min(45, gamma || 0));
@@ -1862,32 +1592,19 @@
       }
 
 
-      function syncHudForViewport() {
-        if (hudTouched) return;
-        const compact = window.matchMedia("(max-width: 720px)").matches;
-        setHudCollapsed(compact);
-      }
-
 
       toggleBtn.addEventListener("click", () => {
         running = !running;
         toggleBtn.textContent = running ? "Pause" : "Play";
       });
 
-      hudToggleBtn.addEventListener("click", () => {
-        hudTouched = true;
-        setHudCollapsed(!hudCollapsed);
-      });
-
       if (controlsHideBtn) {
         controlsHideBtn.addEventListener("click", () => {
-          hudTouched = true;
           setControlsHidden(true);
         });
       }
       if (controlsToggleBtn) {
         controlsToggleBtn.addEventListener("click", () => {
-          hudTouched = true;
           setControlsHidden(false);
         });
       }
@@ -2362,10 +2079,9 @@
         running = true;
         toggleBtn.textContent = "Pause";
       }
-      syncHudForViewport();
-      window.addEventListener("resize", syncHudForViewport);
       requestAnimationFrame(loop);
     })();
   </script>
+<script type="module" src="/assets/kit/kit.js"></script>
 </body>
 </html>

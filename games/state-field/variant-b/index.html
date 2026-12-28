@@ -2,26 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>256 -State Grid — Modular Rules</title>
-  <style>
-    :root{
-      --bg:#0b0f14;
-      --panel:#0f1620cc;
-      --panel2:#111a27;
-      --text:#e7eef7;
-      --muted:#a8b6c8;
-      --border:rgba(231,238,247,.12);
-      --shadow: 0 12px 40px rgba(0,0,0,.45);
-      --radius:16px;
-      --pad:12px;
-      --gap:10px;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
-    }
-    html,body{height:100%; margin:0; background:var(--bg); color:var(--text); font-family:var(--sans);}
-    #app{position:fixed; inset:0; overflow:hidden;}
-    canvas{position:absolute; inset:0; width:100%; height:100%; display:block; background:var(--bg);}
+  <link rel="stylesheet" href="/assets/kit/kit.css" />
+<style>
+    :root { --pk-accent: #e7eef7; --pk-width: 400px; }
+    .pk-primary { background: rgb(231 238 247 / 92%); color: #0b0f14; font-weight: 700; }
+    .legend { display: grid; grid-template-columns: repeat(16, 10px); gap: 6px; }
+    .sw { inline-size: 10px; block-size: 10px; border: 1px solid rgb(255 255 255 / 8%); border-radius: 3px; }
     #mirror{
       position:absolute;
       inset:0;
@@ -35,289 +23,90 @@
       pointer-events:none;
     }
     #mirror.on{display:block;}
-
-    .hud{
-      position:absolute; top:12px; left:12px; right:12px;
-      display:flex; gap:12px; align-items:flex-start; justify-content:space-between;
-      max-height:calc(100vh - 24px);
-      overflow:auto;
-      padding-bottom:6px;
-      pointer-events:none;
-    }
-    .card{
-      pointer-events:auto;
-      background:var(--panel);
-      border:1px solid var(--border);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-radius:var(--radius);
-      box-shadow:var(--shadow);
-      padding:var(--pad);
-      max-width:min(760px, 100%);
-    }
-    .title{
-      display:flex; align-items:baseline; justify-content:space-between; gap:10px;
-      margin-bottom:10px;
-    }
-    .title h1{font-size:14px; margin:0; letter-spacing:.06em; text-transform:uppercase;}
-    .title-actions{display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end;}
-    .pill{font-family:var(--mono); font-size:12px; color:var(--muted); padding:6px 10px; border:1px solid var(--border); border-radius:999px; background:rgba(17,26,39,.55)}
-    .row{display:flex; gap:var(--gap); align-items:center; flex-wrap:wrap; margin-top:10px;}
-    label{display:flex; flex-direction:column; gap:6px; font-size:12px; color:var(--muted); min-width:140px}
-    input[type="range"]{width:190px}
-    button, select{
-      background:var(--panel2);
-      border:1px solid var(--border);
-      color:var(--text);
-      border-radius:12px;
-      padding:10px 12px;
-      font-size:13px;
-    }
-    button{cursor:pointer}
-    button.primary{background:rgba(231,238,247,.92); color:#0b0f14; border-color:transparent; font-weight:700}
-    button.ghost{background:rgba(17,26,39,.35); color:var(--text)}
-    button:active{transform:translateY(1px)}
-
-    .grid2{display:grid; grid-template-columns: repeat(2, minmax(220px, 1fr)); gap:10px; margin-top:10px;}
-    .rule{
-      border:1px solid var(--border);
-      border-radius:14px;
-      padding:10px;
-      background:rgba(17,26,39,.35);
-    }
-    .rule-head{
-      display:flex; align-items:center; justify-content:space-between; gap:10px;
-      margin-bottom:8px;
-    }
-    .rule-head .name{
-      display:flex; align-items:center; gap:10px;
-      color:var(--text);
-      font-size:13px;
-    }
-    .rule-head input[type="checkbox"]{transform:translateY(1px)}
-    .rule small{color:var(--muted); display:block; margin-top:6px; line-height:1.35}
-    .legend{
-      display:grid;
-      grid-template-columns: repeat(16, 10px);
-      gap:6px;
-      align-items:center;
-      margin-top:10px;
-    }
-    .sw{width:10px;height:10px;border-radius:3px;border:1px solid rgba(255,255,255,.08)}
-    .help{max-width:360px; pointer-events:none; opacity:.9}
-
-    .hud.collapsed .advanced{display:none}
-    .hud.collapsed .help{display:none}
-
-    @media (max-width: 720px){
-      .hud{
-        top:8px; left:8px; right:8px;
-        flex-direction:column;
-        align-items:stretch;
-        gap:8px;
-        max-height:calc(100vh - 16px);
-        overflow:auto;
-        padding-bottom:6px;
-      }
-      .card{max-width:100%}
-      label{min-width:120px}
-      input[type="range"]{width:150px}
-      .grid2{grid-template-columns: 1fr}
-      .legend{grid-template-columns: repeat(8, 10px)}
-    }
-  </style>
+    .rule-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+</style>
 </head>
-<body>
-  <div id="app">
-    <canvas id="c"></canvas>
+<body class="pk">
+<div id="app">
+    <canvas id="c" class="pk-canvas"></canvas>
     <video id="mirror" playsinline muted></video>
 
-    <div class="hud">
-      <div class="card main">
-        <div class="title">
-          <h1>256-State Grid — Modular Rules</h1>
-          <div class="title-actions">
-            <span class="pill" id="stats">0×0 • gen 0</span>
-            <button class="ghost" id="hudToggle" type="button" aria-expanded="true">Collapse</button>
-          </div>
-        </div>
-
-        <div class="row">
-          <button class="primary" id="toggle">Play</button>
-          <button id="step">Step</button>
-          <button id="randomize">Randomize</button>
-          <button id="clear">Clear</button>
-          <button class="ghost" id="mirrorToggle" type="button">Mirror mode</button>
-          <span class="pill">Paint: click/drag</span>
-        </div>
-
-        <div class="advanced">
-        <div class="row">
-          <label>
-            <span>Cell size</span>
-            <input id="cellSize" type="range" min="4" max="30" step="1" value="10">
-          </label>
-
-          <label>
-            <span>Speed (steps/sec)</span>
-            <input id="speed" type="range" min="1" max="60" step="1" value="20">
-          </label>
-
-          <label>
-            <span>Brush state (0-31)</span>
-            <input id="brush" type="range" min="0" max="31" step="1" value="1">
-          </label>
-        </div>
-
-        <div class="row">
-          <label>
-            <span>Palette shift</span>
-            <input id="shift" type="range" min="0" max="360" step="1" value="210">
-          </label>
-
-          <label>
-            <span>Palette spread</span>
-            <input id="spread" type="range" min="10" max="240" step="1" value="90">
-          </label>
-
-          <label>
-            <span>Mirror strength</span>
-            <input id="mirrorStrength" type="range" min="0" max="100" step="1" value="28">
-          </label>
-        </div>
-
-        <div class="grid2">
-          <!-- Rule: Random Jump -->
-          <div class="rule">
-            <div class="rule-head">
-              <div class="name">
-                <input id="rJumpOn" type="checkbox" checked>
-                <span>Random jump</span>
-              </div>
-              <span class="pill">noise</span>
-            </div>
-            <label>
-              <span>Chance / step</span>
-              <input id="rJumpP" type="range" min="0" max="0.35" step="0.005" value="0.06">
-            </label>
-            <small>With probability p, a cell jumps to a new random state.</small>
-          </div>
-
-          <!-- Rule: Random Walk -->
-          <div class="rule">
-            <div class="rule-head">
-              <div class="name">
-                <input id="rWalkOn" type="checkbox">
-                <span>Random walk</span>
-              </div>
-              <span class="pill">drift</span>
-            </div>
-            <label>
-              <span>Chance / step</span>
-              <input id="rWalkP" type="range" min="0" max="0.8" step="0.01" value="0.25">
-            </label>
-            <label>
-              <span>Step size (±)</span>
-              <input id="rWalkStep" type="range" min="1" max="6" step="1" value="1">
-            </label>
-            <small>With probability p, a cell drifts ±k states (wraps around).</small>
-          </div>
-
-          <!-- Rule: Diffusion -->
-          <div class="rule">
-            <div class="rule-head">
-              <div class="name">
-                <input id="diffOn" type="checkbox">
-                <span>Neighbor diffusion</span>
-              </div>
-              <span class="pill">smooth</span>
-            </div>
-            <label>
-              <span>Strength</span>
-              <input id="diffStrength" type="range" min="0" max="1" step="0.02" value="0.25">
-            </label>
-            <label>
-              <span>Chance / step</span>
-              <input id="diffP" type="range" min="0" max="1" step="0.02" value="1">
-            </label>
-            <small>Pulls each cell toward the circular mean of its 8 neighbors.</small>
-          </div>
-
-          <!-- Rule: Oscillation -->
-          <div class="rule">
-            <div class="rule-head">
-              <div class="name">
-                <input id="oscOn" type="checkbox">
-                <span>Global oscillator</span>
-              </div>
-              <span class="pill">breath</span>
-            </div>
-            <label>
-              <span>Period (steps)</span>
-              <input id="oscPeriod" type="range" min="8" max="256" step="1" value="64">
-            </label>
-            <label>
-              <span>Amplitude (states)</span>
-              <input id="oscAmp" type="range" min="0" max="12" step="1" value="4">
-            </label>
-            <small>Adds a global sinusoidal push to all cells (wraps).</small>
-          </div>
-
-          <!-- Rule: Crystallize -->
-          <div class="rule">
-            <div class="rule-head">
-              <div class="name">
-                <input id="crysOn" type="checkbox">
-                <span>Crystallize</span>
-              </div>
-              <span class="pill">band</span>
-            </div>
-            <label>
-              <span>Bands</span>
-              <input id="crysBands" type="range" min="2" max="32" step="1" value="8">
-            </label>
-            <label>
-              <span>Strength</span>
-              <input id="crysStrength" type="range" min="0" max="1" step="0.02" value="0.4">
-            </label>
-            <small>Quantizes states into a smaller set of bands (softly).</small>
-          </div>
-
-          <!-- Rule: Edge bias (optional) -->
-          <div class="rule">
-            <div class="rule-head">
-              <div class="name">
-                <input id="edgeOn" type="checkbox">
-                <span>Edge enhance</span>
-              </div>
-              <span class="pill">sharp</span>
-            </div>
-            <label>
-              <span>Strength</span>
-              <input id="edgeStrength" type="range" min="0" max="1" step="0.02" value="0.25">
-            </label>
-            <small>Pushes away from neighbor mean (adds crisp boundaries).</small>
-          </div>
-        </div>
-
-        <div class="legend" id="legend" title="States 0..31"></div>
-        </div>
+    <section class="pk-panel">
+    <header class="pk-head">
+      <div class="pk-heading">
+        <h1 class="pk-title">256-State Grid</h1>
+        <div class="pk-status" id="stats">0×0 • gen 0</div>
       </div>
-
-      <div class="card help">
-        <div class="title">
-          <h1>Tips</h1>
-          <span class="pill">Space = Play/Pause</span>
-        </div>
-        <div style="color:var(--muted); font-size:12px; line-height:1.4">
-          For silky motion: <b>Random walk</b> + <b>Diffusion</b> (low jump).<br/>
-          For “breathing crystal”: <b>Oscillator</b> + <b>Crystallize</b> + a touch of <b>Edge enhance</b>.
-        </div>
-      </div>
+    </header>
+    <div class="pk-actions">
+      <button class="pk-primary" id="toggle">Play</button>
+      <button id="step">Step</button>
+      <button id="randomize">Randomize</button>
+      <button class="pk-danger" id="clear">Clear</button>
     </div>
+    <div class="pk-body">
+      <div class="pk-row">
+        <button id="mirrorToggle" type="button">Mirror mode</button>
+      </div>
+        <div class="pk-row">
+          <label class="pk-field"><span>Cell size</span><input id="cellSize" type="range" min="4" max="30" step="1" value="10"></label>
+          <label class="pk-field"><span>Speed (steps/sec)</span><input id="speed" type="range" min="1" max="60" step="1" value="20"></label>
+          <label class="pk-field"><span>Brush state (0-31)</span><input id="brush" type="range" min="0" max="31" step="1" value="1"></label>
+        </div>
+        <div class="pk-row">
+          <label class="pk-field"><span>Palette shift</span><input id="shift" type="range" min="0" max="360" step="1" value="210"></label>
+          <label class="pk-field"><span>Palette spread</span><input id="spread" type="range" min="10" max="240" step="1" value="90"></label>
+          <label class="pk-field"><span>Mirror strength</span><input id="mirrorStrength" type="range" min="0" max="100" step="1" value="28"></label>
+        </div>
+          <!-- Rule: Random Jump -->
+          <div class="pk-group">
+            <div class="rule-head"><label class="pk-check"><input id="rJumpOn" type="checkbox" checked> Random jump</label><span class="pk-pill">noise</span></div>
+            <label class="pk-field"><span>Chance / step</span><input id="rJumpP" type="range" min="0" max="0.35" step="0.005" value="0.06"></label>
+            <p class="pk-hint">With probability p, a cell jumps to a new random state.</p>
+          </div>
+          <!-- Rule: Random Walk -->
+          <div class="pk-group">
+            <div class="rule-head"><label class="pk-check"><input id="rWalkOn" type="checkbox"> Random walk</label><span class="pk-pill">drift</span></div>
+            <label class="pk-field"><span>Chance / step</span><input id="rWalkP" type="range" min="0" max="0.8" step="0.01" value="0.25"></label>
+            <label class="pk-field"><span>Step size (±)</span><input id="rWalkStep" type="range" min="1" max="6" step="1" value="1"></label>
+            <p class="pk-hint">With probability p, a cell drifts ±k states (wraps around).</p>
+          </div>
+          <!-- Rule: Diffusion -->
+          <div class="pk-group">
+            <div class="rule-head"><label class="pk-check"><input id="diffOn" type="checkbox"> Neighbor diffusion</label><span class="pk-pill">smooth</span></div>
+            <label class="pk-field"><span>Strength</span><input id="diffStrength" type="range" min="0" max="1" step="0.02" value="0.25"></label>
+            <label class="pk-field"><span>Chance / step</span><input id="diffP" type="range" min="0" max="1" step="0.02" value="1"></label>
+            <p class="pk-hint">Pulls each cell toward the circular mean of its 8 neighbors.</p>
+          </div>
+          <!-- Rule: Oscillation -->
+          <div class="pk-group">
+            <div class="rule-head"><label class="pk-check"><input id="oscOn" type="checkbox"> Global oscillator</label><span class="pk-pill">breath</span></div>
+            <label class="pk-field"><span>Period (steps)</span><input id="oscPeriod" type="range" min="8" max="256" step="1" value="64"></label>
+            <label class="pk-field"><span>Amplitude (states)</span><input id="oscAmp" type="range" min="0" max="12" step="1" value="4"></label>
+            <p class="pk-hint">Adds a global sinusoidal push to all cells (wraps).</p>
+          </div>
+          <!-- Rule: Crystallize -->
+          <div class="pk-group">
+            <div class="rule-head"><label class="pk-check"><input id="crysOn" type="checkbox"> Crystallize</label><span class="pk-pill">band</span></div>
+            <label class="pk-field"><span>Bands</span><input id="crysBands" type="range" min="2" max="32" step="1" value="8"></label>
+            <label class="pk-field"><span>Strength</span><input id="crysStrength" type="range" min="0" max="1" step="0.02" value="0.4"></label>
+            <p class="pk-hint">Quantizes states into a smaller set of bands (softly).</p>
+          </div>
+          <!-- Rule: Edge bias (optional) -->
+          <div class="pk-group">
+            <div class="rule-head"><label class="pk-check"><input id="edgeOn" type="checkbox"> Edge enhance</label><span class="pk-pill">sharp</span></div>
+            <label class="pk-field"><span>Strength</span><input id="edgeStrength" type="range" min="0" max="1" step="0.02" value="0.25"></label>
+            <p class="pk-hint">Pushes away from neighbor mean (adds crisp boundaries).</p>
+          </div>
+
+      <div class="legend" id="legend" title="States 0 to 31"></div>
+      <p class="pk-hint">For silky motion: <b>Random walk</b> + <b>Diffusion</b> (low jump). For “breathing crystal”: <b>Oscillator</b> + <b>Crystallize</b> + a touch of <b>Edge enhance</b>.</p>
+      <p class="pk-hint">Drag to paint. <kbd>Space</kbd> plays and pauses.</p>
+    </div>
+    </section>
   </div>
 
-  <script>
+<script>
     (() => {
       const canvas = document.getElementById("c");
       const ctx = canvas.getContext("2d", { alpha: false });
@@ -330,8 +119,6 @@
       const stepBtn = document.getElementById("step");
       const randomizeBtn = document.getElementById("randomize");
       const clearBtn = document.getElementById("clear");
-      const hudToggleBtn = document.getElementById("hudToggle");
-      const hudEl = document.querySelector(".hud");
       const statsEl = document.getElementById("stats");
       const cellSizeEl = document.getElementById("cellSize");
       const speedEl = document.getElementById("speed");
@@ -369,8 +156,6 @@
       // Sim state
       let running = false;
       let gen = 0;
-      let hudCollapsed = false;
-      let hudTouched = false;
       let mirrorStream = null;
 
       let cellSize = +cellSizeEl.value;
@@ -629,27 +414,9 @@
       }
 
       // UI bindings
-      function setHudCollapsed(next) {
-        hudCollapsed = next;
-        hudEl.classList.toggle("collapsed", hudCollapsed);
-        hudToggleBtn.textContent = hudCollapsed ? "Expand" : "Collapse";
-        hudToggleBtn.setAttribute("aria-expanded", String(!hudCollapsed));
-      }
-
-      function syncHudForViewport() {
-        if (hudTouched) return;
-        const compact = window.matchMedia("(max-width: 720px)").matches;
-        setHudCollapsed(compact);
-      }
-
       toggleBtn.addEventListener("click", () => {
         running = !running;
         toggleBtn.textContent = running ? "Pause" : "Play";
-      });
-
-      hudToggleBtn.addEventListener("click", () => {
-        hudTouched = true;
-        setHudCollapsed(!hudCollapsed);
       });
 
       stepBtn.addEventListener("click", () => {
@@ -786,10 +553,9 @@
       setMirrorStrength(+mirrorStrengthEl.value);
       new ResizeObserver(resize).observe(canvas);
       resize();
-      syncHudForViewport();
-      window.addEventListener("resize", syncHudForViewport);
       requestAnimationFrame(loop);
     })();
   </script>
+<script type="module" src="/assets/kit/kit.js"></script>
 </body>
 </html>
